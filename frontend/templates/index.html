@@ -1,0 +1,2025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InfraScan — AI-Powered Crack & Damage Assessment for Civil Infrastructure</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .tab-active { border-bottom: 2px solid #2563eb; color: #2563eb; font-weight: 600; }
+    .sidebar-item-active { background-color: #eff6ff; color: #1d4ed8; font-weight: 700; border-left: 3px solid #2563eb; }
+    .vis-subtab-active { background-color: #2563eb !important; color: #ffffff !important; }
+    #map { height: 500px; width: 100%; z-index: 10; border-radius: 0.75rem; }
+    .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px); }
+    #calib-canvas { cursor: crosshair; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
+
+  <!-- TOP HEADER -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <!-- Brand -->
+      <div class="flex items-center space-x-3 cursor-pointer" onclick="onBrandClick()">
+        <div class="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
+          <i class="fa-solid fa-bridge text-xl"></i>
+        </div>
+        <div>
+          <span class="text-xl font-bold tracking-tight bg-gradient-to-r from-blue-400 to-indigo-300 bg-clip-text text-transparent">InfraScan</span>
+          <span class="hidden sm:inline-block text-xs text-slate-400 ml-2 border-l border-slate-700 pl-2">Civil AI Inspection Core</span>
+        </div>
+      </div>
+
+      <!-- Center Status Pill -->
+      <div class="hidden md:flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700 text-xs">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span class="text-slate-300">YOLOv8 + U-Net + Grad-CAM Engine: <strong class="text-emerald-400">Online</strong></span>
+      </div>
+
+      <!-- Right Header: Auth & Notifications -->
+      <div class="flex items-center space-x-3">
+        <!-- Guest indicator (shown when logged out) -->
+        <div id="header-guest" class="flex items-center space-x-2 text-xs text-slate-400 bg-slate-800/60 px-3 py-1.5 rounded-lg border border-slate-700">
+          <i class="fa-solid fa-lock text-amber-400"></i>
+          <span>Secure Civil Inspection Portal</span>
+        </div>
+
+        <!-- Authenticated User Menu (shown when logged in) -->
+        <div id="header-user-menu" class="hidden flex items-center space-x-3">
+          <!-- User Profile Capsule -->
+          <div class="flex items-center space-x-2.5 bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700 text-xs">
+            <div class="w-7 h-7 rounded-full bg-blue-600 flex items-center justify-center font-bold text-white text-xs shadow-inner" id="user-avatar-initials">
+              U
+            </div>
+            <div class="text-left leading-tight hidden sm:block">
+              <span id="user-display-name" class="font-bold text-white block">Inspector</span>
+              <span id="user-display-role" class="text-[10px] text-blue-300">Field Inspector</span>
+            </div>
+          </div>
+
+          <!-- Notification Bell -->
+          <div class="relative">
+            <button onclick="toggleNotifications()" class="p-2 text-slate-300 hover:text-white relative focus:outline-none" title="Platform Notifications">
+              <i class="fa-solid fa-bell text-lg"></i>
+              <span id="notif-badge" class="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-500 rounded-full"></span>
+            </button>
+            <!-- Notification Dropdown -->
+            <div id="notif-drawer" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 text-slate-800 overflow-hidden">
+              <div class="p-3 bg-slate-100 border-b border-slate-200 flex justify-between items-center">
+                <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Platform Alerts</span>
+                <span id="notif-count" class="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full font-semibold">0 New</span>
+              </div>
+              <div id="notif-list" class="max-h-64 overflow-y-auto divide-y divide-slate-100 text-xs">
+                <div class="p-3 text-center text-slate-400">Loading alerts...</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Logout Button -->
+          <button id="logout-btn" onclick="handleLogout()" class="px-3 py-1.5 bg-rose-600/90 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition shadow" title="Sign out of InfraScan">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>Logout</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROLE-BASED NAVIGATION BAR (Mobile helper; desktop uses left sidebar) -->
+    <nav id="main-nav" class="hidden lg:hidden bg-slate-800/90 border-t border-slate-700/60 px-4">
+      <div id="mobile-nav-list" class="max-w-7xl mx-auto flex space-x-2 overflow-x-auto text-xs py-1">
+        <!-- Populated dynamically strictly for logged-in user's role -->
+      </div>
+    </nav>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-4 sm:p-6">
+
+    <!-- AUTHENTICATION SECTION (Visible when logged out) -->
+    <section id="auth-section" class="w-full max-w-md mx-auto py-10">
+      <div class="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+        <!-- Card Header with Branding -->
+        <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-blue-900 p-6 text-white text-center relative">
+          <div class="w-14 h-14 bg-blue-600 rounded-xl flex items-center justify-center mx-auto mb-3 shadow-lg shadow-blue-500/30">
+            <i class="fa-solid fa-bridge text-2xl text-white"></i>
+          </div>
+          <h2 class="text-2xl font-black tracking-tight text-white">InfraScan Portal</h2>
+          <p class="text-xs text-blue-200 mt-1">AI-Powered Crack & Damage Assessment for Civil Infrastructure</p>
+        </div>
+
+        <!-- Auth Tabs (Sign In / Register) -->
+        <div class="flex border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
+          <button type="button" id="tab-btn-login" onclick="switchAuthTab('login')" class="flex-1 py-3 text-center border-b-2 border-blue-600 text-blue-600 bg-white transition flex items-center justify-center space-x-1.5">
+            <i class="fa-solid fa-right-to-bracket"></i>
+            <span>Sign In</span>
+          </button>
+          <button type="button" id="tab-btn-register" onclick="switchAuthTab('register')" class="flex-1 py-3 text-center border-b-2 border-transparent hover:text-slate-900 transition flex items-center justify-center space-x-1.5">
+            <i class="fa-solid fa-user-plus"></i>
+            <span>Create Account</span>
+          </button>
+        </div>
+
+        <!-- Card Body -->
+        <div class="p-6">
+          <!-- LOGIN VIEW -->
+          <div id="auth-login-view" class="space-y-4">
+            <!-- Alert Messages -->
+            <div id="login-error-alert" class="hidden p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start space-x-2">
+              <i class="fa-solid fa-circle-exclamation mt-0.5 text-rose-500"></i>
+              <span id="login-error-msg">Invalid credentials. Please verify your username and password.</span>
+            </div>
+
+            <form id="login-form" onsubmit="handleLogin(event); return false;" class="space-y-4 text-xs" autocomplete="on">
+              <div>
+                <label for="login-username" class="block font-bold text-slate-700 mb-1">Username</label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <i class="fa-solid fa-user"></i>
+                  </span>
+                  <input type="text" id="login-username" required autocomplete="username" placeholder="e.g. inspector or civil_eng"
+                         class="w-full pl-9 pr-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 text-xs transition">
+                </div>
+              </div>
+
+              <div>
+                <label for="login-password" class="block font-bold text-slate-700 mb-1">Password</label>
+                <div class="relative">
+                  <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <i class="fa-solid fa-lock"></i>
+                  </span>
+                  <input type="password" id="login-password" required autocomplete="current-password" placeholder="Enter your password"
+                         class="w-full pl-9 pr-10 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 text-xs transition">
+                  <button type="button" onclick="togglePasswordVisibility('login-password', 'login-pwd-icon')"
+                          class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none" title="Show or hide password">
+                    <i id="login-pwd-icon" class="fa-solid fa-eye"></i>
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" id="login-submit-btn" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-md shadow-blue-500/20 transition flex items-center justify-center space-x-2">
+                <i id="login-spinner" class="hidden fa-solid fa-circle-notch fa-spin"></i>
+                <span id="login-btn-text">Sign In to InfraScan</span>
+              </button>
+            </form>
+
+            <!-- Quick Demo Credentials Section -->
+            <div class="pt-4 border-t border-slate-100">
+              <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center justify-between">
+                <span>Quick-Fill Seeded Accounts</span>
+                <span class="text-[10px] text-slate-400 lowercase font-normal">(faculty review)</span>
+              </p>
+              <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                <button type="button" onclick="fillDemoLogin('inspector', 'inspector123')" class="px-2 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 rounded border border-slate-200 text-slate-700 text-left transition flex items-center justify-between">
+                  <span>Inspector</span><span class="text-[10px] text-slate-400 font-mono">inspector123</span>
+                </button>
+                <button type="button" onclick="fillDemoLogin('civil_eng', 'engineer123')" class="px-2 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 rounded border border-slate-200 text-slate-700 text-left transition flex items-center justify-between">
+                  <span>Civil Eng</span><span class="text-[10px] text-slate-400 font-mono">engineer123</span>
+                </button>
+                <button type="button" onclick="fillDemoLogin('maint_eng', 'maint123')" class="px-2 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 rounded border border-slate-200 text-slate-700 text-left transition flex items-center justify-between">
+                  <span>Maint Eng</span><span class="text-[10px] text-slate-400 font-mono">maint123</span>
+                </button>
+                <button type="button" onclick="fillDemoLogin('manager', 'manager123')" class="px-2 py-1.5 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 rounded border border-slate-200 text-slate-700 text-left transition flex items-center justify-between">
+                  <span>Manager</span><span class="text-[10px] text-slate-400 font-mono">manager123</span>
+                </button>
+                <button type="button" onclick="fillDemoLogin('admin', 'admin123')" class="col-span-2 px-2 py-1.5 bg-slate-100 hover:bg-purple-50 hover:text-purple-700 hover:border-purple-300 rounded border border-slate-200 text-slate-700 text-left transition flex items-center justify-between">
+                  <span class="font-semibold">Administrator</span><span class="text-[10px] text-slate-400 font-mono">admin123</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- REGISTRATION VIEW -->
+          <div id="auth-register-view" class="hidden space-y-4">
+            <!-- Alert Messages -->
+            <div id="reg-error-alert" class="hidden p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start space-x-2">
+              <i class="fa-solid fa-circle-exclamation mt-0.5 text-rose-500"></i>
+              <span id="reg-error-msg">Registration error. Please check your details.</span>
+            </div>
+            <div id="reg-success-alert" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start space-x-2">
+              <i class="fa-solid fa-circle-check mt-0.5 text-emerald-500"></i>
+              <span id="reg-success-msg">Account created successfully! You can now sign in.</span>
+            </div>
+
+            <form id="register-form" onsubmit="handleRegister(event); return false;" class="space-y-3 text-xs" autocomplete="on">
+              <div>
+                <label for="reg-fullname" class="block font-bold text-slate-700 mb-1">Full Name</label>
+                <input type="text" id="reg-fullname" required placeholder="e.g. Dr. Alex Mercer"
+                       class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 text-xs">
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label for="reg-username" class="block font-bold text-slate-700 mb-1">Username</label>
+                  <input type="text" id="reg-username" required placeholder="e.g. alex_mercer"
+                         class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 text-xs">
+                </div>
+                <div>
+                  <label for="reg-email" class="block font-bold text-slate-700 mb-1">Email</label>
+                  <input type="email" id="reg-email" required placeholder="alex@infrascan.gov"
+                         class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 text-xs">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label for="reg-role" class="block font-bold text-slate-700 mb-1">Role</label>
+                  <select id="reg-role" required class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 text-xs">
+                    <option value="Infrastructure Inspector">Infrastructure Inspector</option>
+                    <option value="Civil Engineer">Civil Engineer</option>
+                    <option value="Maintenance Engineer">Maintenance Engineer</option>
+                    <option value="Infrastructure Manager">Infrastructure Manager</option>
+                    <option value="Administrator">Administrator</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="reg-dept" class="block font-bold text-slate-700 mb-1">Department</label>
+                  <input type="text" id="reg-dept" required value="Civil Infrastructure Division" placeholder="Department"
+                         class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 text-xs">
+                </div>
+              </div>
+
+              <div>
+                <label for="reg-password" class="block font-bold text-slate-700 mb-1">Password</label>
+                <div class="relative">
+                  <input type="password" id="reg-password" required minlength="6" placeholder="At least 6 characters"
+                         class="w-full pl-3 pr-10 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 text-xs">
+                  <button type="button" onclick="togglePasswordVisibility('reg-password', 'reg-pwd-icon')"
+                          class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none">
+                    <i id="reg-pwd-icon" class="fa-solid fa-eye"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label for="reg-confirm-password" class="block font-bold text-slate-700 mb-1">Confirm Password</label>
+                <div class="relative">
+                  <input type="password" id="reg-confirm-password" required minlength="6" placeholder="Re-enter password"
+                         class="w-full pl-3 pr-10 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 text-xs">
+                  <button type="button" onclick="togglePasswordVisibility('reg-confirm-password', 'reg-confirm-pwd-icon')"
+                          class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none">
+                    <i id="reg-confirm-pwd-icon" class="fa-solid fa-eye"></i>
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" id="reg-submit-btn" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow-md shadow-emerald-500/20 transition flex items-center justify-center space-x-2">
+                <i id="reg-spinner" class="hidden fa-solid fa-circle-notch fa-spin"></i>
+                <span id="reg-btn-text">Create InfraScan Account</span>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Card Footer -->
+        <div class="px-6 py-3 bg-slate-50 border-t border-slate-100 text-center text-[11px] text-slate-500">
+          InfraScan Civil Inspection System &bull; JWT Authentication & RBAC Protected
+        </div>
+      </div>
+    </section>
+
+    <!-- AUTHENTICATED APPLICATION VIEW (Hidden until signed in) -->
+    <div id="authenticated-view" class="hidden">
+      <div class="flex flex-col lg:flex-row gap-6 items-start">
+
+        <!-- ROLE-SPECIFIC SIDEBAR NAVIGATION -->
+        <aside id="role-sidebar" class="w-full lg:w-64 shrink-0 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden lg:sticky lg:top-20">
+          <!-- Role Identity Header -->
+          <div id="sidebar-role-banner" class="p-4 bg-gradient-to-br from-blue-700 to-blue-900 text-white">
+            <div class="flex items-center space-x-3">
+              <div id="sidebar-role-icon-box" class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-lg">
+                <i id="sidebar-role-icon" class="fa-solid fa-hard-hat"></i>
+              </div>
+              <div class="min-w-0">
+                <div id="sidebar-user-name" class="text-sm font-bold truncate">User</div>
+                <div id="sidebar-role-label" class="text-[11px] font-semibold text-white/90 truncate">Role</div>
+              </div>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-[10px] text-white/80">
+              <span id="sidebar-user-dept" class="truncate">Department</span>
+              <span id="sidebar-module-count" class="px-1.5 py-0.5 rounded bg-white/15 font-mono shrink-0">0 modules</span>
+            </div>
+          </div>
+
+          <!-- Dynamic Permitted Navigation Items -->
+          <div class="p-2.5">
+            <div class="px-2.5 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Workspace Navigation</div>
+            <nav id="sidebar-nav-list" class="space-y-1 text-xs">
+              <!-- Populated dynamically by applyRoleInterface() based on backend permissions -->
+            </nav>
+          </div>
+
+          <!-- Sidebar Footer: Role Scope Info -->
+          <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 text-[10px] text-slate-500 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold uppercase tracking-wider text-slate-400">RBAC Scope</span>
+              <span id="sidebar-rbac-badge" class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">Verified</span>
+            </div>
+            <p id="sidebar-scope-desc" class="leading-snug text-slate-500">Access permissions enforced by JWT & FastAPI RBAC.</p>
+          </div>
+        </aside>
+
+        <!-- MAIN WORKSPACE CONTENT AREA -->
+        <div class="flex-1 min-w-0 w-full space-y-6">
+
+          <!-- RBAC ACCESS DENIED BANNER (Shown if unauthorized tab/route attempted) -->
+          <div id="rbac-denied-banner" class="hidden p-4 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs flex items-center justify-between shadow-sm">
+            <div class="flex items-center space-x-3">
+              <i class="fa-solid fa-shield-halved text-rose-600 text-lg"></i>
+              <div>
+                <div class="font-bold">Access Restricted (HTTP 403 Forbidden)</div>
+                <div id="rbac-denied-msg" class="text-rose-700 mt-0.5">Your account role does not have permission to access that module.</div>
+              </div>
+            </div>
+            <button onclick="document.getElementById('rbac-denied-banner').classList.add('hidden')" class="text-rose-500 hover:text-rose-800 px-2 py-1">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+    <!-- TAB 1: FIVE COMPLETELY DISTINCT ROLE-SPECIFIC DASHBOARDS -->
+    <section id="tab-dashboard" class="space-y-6">
+
+      <!-- ========================================================= -->
+      <!-- DASHBOARD A: INFRASTRUCTURE INSPECTOR                     -->
+      <!-- ========================================================= -->
+      <div id="dash-view-inspector" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border-l-4 border-blue-600 border border-slate-200 shadow-sm">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">Field Operations Workspace</span>
+            <h1 class="text-2xl font-bold text-slate-900 mt-1">Infrastructure Inspector Dashboard</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Showing only inspections assigned to <strong id="insp-dash-name" class="text-blue-700">you</strong>, your assigned assets, and submitted AI results.</p>
+          </div>
+          <div class="flex space-x-2">
+            <button onclick="loadDashboard()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg flex items-center space-x-1">
+              <i class="fa-solid fa-arrows-rotate"></i><span>Refresh</span>
+            </button>
+            <button onclick="switchTab('inspect')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow flex items-center space-x-2">
+              <i class="fa-solid fa-camera"></i><span>New Inspection & Upload</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4" id="insp-kpi-grid"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Assigned Assets -->
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Assigned Infrastructure Assets</h3>
+              <span class="text-[11px] text-blue-600 cursor-pointer hover:underline" onclick="switchTab('assets')">View All &rarr;</span>
+            </div>
+            <div id="insp-assigned-assets-list" class="space-y-2.5 text-xs"></div>
+          </div>
+
+          <!-- My Inspection History & Results -->
+          <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">My Assigned Inspections & Submitted Results</h3>
+              <span id="insp-count-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold">0 Records</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                    <th class="p-2.5">Inspection UID</th>
+                    <th class="p-2.5">Asset</th>
+                    <th class="p-2.5">Date</th>
+                    <th class="p-2.5">Severity / Defects</th>
+                    <th class="p-2.5">Review</th>
+                    <th class="p-2.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="insp-history-table" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- DASHBOARD B: CIVIL ENGINEER                               -->
+      <!-- ========================================================= -->
+      <div id="dash-view-engineer" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border-l-4 border-indigo-600 border border-slate-200 shadow-sm">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Structural Forensics & PE Review</span>
+            <h1 class="text-2xl font-bold text-slate-900 mt-1">Civil Engineer Review Dashboard</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Review AI crack geometry, validate severity assessments, record engineering approvals, and export structural reports.</p>
+          </div>
+          <div class="flex space-x-2">
+            <button onclick="loadDashboard()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg flex items-center space-x-1">
+              <i class="fa-solid fa-arrows-rotate"></i><span>Refresh Queue</span>
+            </button>
+            <button onclick="switchTab('reports')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow flex items-center space-x-2">
+              <i class="fa-solid fa-file-pdf"></i><span>Inspection Reports</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3" id="eng-kpi-grid"></div>
+
+        <!-- Inspections Awaiting Engineering Review Queue -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Inspections Awaiting Engineering Review</h3>
+              <p class="text-[11px] text-slate-500">Verify AI confidence, crack width/length measurements, and record PE determination</p>
+            </div>
+            <span id="eng-queue-badge" class="text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-bold">0 Pending Review</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                  <th class="p-2.5">Inspection UID</th>
+                  <th class="p-2.5">Structure</th>
+                  <th class="p-2.5">Crack Measurements</th>
+                  <th class="p-2.5">Severity & Conf.</th>
+                  <th class="p-2.5">Review Status</th>
+                  <th class="p-2.5 text-right">Engineering Actions</th>
+                </tr>
+              </thead>
+              <tbody id="eng-review-queue-table" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Analytics & Reports Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3">Damage Severity Distribution</h3>
+            <div class="h-56 flex items-center justify-center"><canvas id="engineerSeverityChart"></canvas></div>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Detected Crack Morphologies</h3>
+            <div id="eng-morphology-list" class="space-y-2 text-xs"></div>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Recent Structural Reports</h3>
+              <span class="text-[11px] text-indigo-600 cursor-pointer hover:underline" onclick="switchTab('reports')">All Reports &rarr;</span>
+            </div>
+            <div id="eng-recent-reports" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- DASHBOARD C: MAINTENANCE ENGINEER                         -->
+      <!-- ========================================================= -->
+      <div id="dash-view-maintenance" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border-l-4 border-amber-500 border border-slate-200 shadow-sm">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Field Rehabilitation & Repair Operations</span>
+            <h1 class="text-2xl font-bold text-slate-900 mt-1">Maintenance Engineer Dashboard</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Manage assigned repair work orders, inspect defects requiring rehabilitation, record repair notes, and track SLA deadlines.</p>
+          </div>
+          <div class="flex space-x-2">
+            <button onclick="checkUpcomingMaintenanceDeadlines()" class="px-3 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold rounded-lg flex items-center space-x-1.5">
+              <i class="fa-solid fa-bell"></i><span>Scan 72h Deadlines</span>
+            </button>
+            <button onclick="switchTab('maintenance')" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow flex items-center space-x-2">
+              <i class="fa-solid fa-wrench"></i><span>All Work Orders</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4" id="maint-kpi-grid"></div>
+
+        <!-- Assigned Maintenance Work Queue -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Assigned Maintenance Work & Defects Requiring Repair</h3>
+            <span id="maint-active-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">0 Active</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                  <th class="p-2.5">Work Order & Defect</th>
+                  <th class="p-2.5">Infrastructure Asset</th>
+                  <th class="p-2.5">Priority</th>
+                  <th class="p-2.5">SLA Deadline</th>
+                  <th class="p-2.5">Status</th>
+                  <th class="p-2.5 text-right">Update Repair</th>
+                </tr>
+              </thead>
+              <tbody id="maint-active-table" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Status Chart & Completed History -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Work Order Status Overview</h3>
+            <div class="h-52"><canvas id="maintStatusChart"></canvas></div>
+            <div class="pt-3 border-t border-slate-100">
+              <h4 class="text-[11px] font-bold text-rose-700 uppercase mb-2">Upcoming Deadlines (&le; 7 Days)</h4>
+              <div id="maint-deadlines-list" class="space-y-1.5 text-xs"></div>
+            </div>
+          </div>
+          <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Completed Maintenance History</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                    <th class="p-2.5">Work Order</th>
+                    <th class="p-2.5">Asset</th>
+                    <th class="p-2.5">Completed On</th>
+                    <th class="p-2.5">Maintenance Notes</th>
+                  </tr>
+                </thead>
+                <tbody id="maint-history-table" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- DASHBOARD D: INFRASTRUCTURE MANAGER                       -->
+      <!-- ========================================================= -->
+      <div id="dash-view-manager" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border-l-4 border-emerald-600 border border-slate-200 shadow-sm">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Departmental Executive Oversight</span>
+            <h1 class="text-2xl font-bold text-slate-900 mt-1">Infrastructure Manager Portfolio Dashboard</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Monitor overall infrastructure health, severity distribution, pending inspections, damage hotspots, and departmental maintenance progress.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="downloadReportWithAuth('/api/v1/reports/bulk/excel', 'InfraScan_Portfolio_Ledger.xlsx')" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow flex items-center space-x-1.5">
+              <i class="fa-solid fa-file-excel"></i><span>Portfolio Excel</span>
+            </button>
+            <button onclick="downloadReportWithAuth('/api/v1/reports/bulk/csv', 'InfraScan_Portfolio_Ledger.csv')" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg shadow flex items-center space-x-1.5">
+              <i class="fa-solid fa-file-csv"></i><span>Summary CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3" id="mgr-kpi-grid"></div>
+
+        <!-- Dual Charts: Severity Distribution + Monthly Inspection Trends -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3">Portfolio Damage Severity Distribution</h3>
+            <div class="h-60 flex items-center justify-center"><canvas id="managerSeverityChart"></canvas></div>
+          </div>
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3">Departmental Inspection & Damage Trends</h3>
+            <div class="h-60 flex items-center justify-center"><canvas id="managerTrendsChart"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Maintenance Progress + Pending Inspections + Geographic Hotspots -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Maintenance Progress Breakdown</h3>
+            <div id="mgr-maint-progress" class="space-y-3 text-xs"></div>
+            <div class="pt-3 border-t border-slate-100">
+              <h4 class="text-[11px] font-bold text-slate-600 uppercase mb-2">Geographic Damage Hotspots</h4>
+              <div id="mgr-hotspots-list" class="space-y-2 text-xs"></div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Pending Departmental Inspections & Reviews</h3>
+              <span class="text-[11px] text-emerald-700 cursor-pointer hover:underline" onclick="switchTab('reports')">Open Reports Center &rarr;</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                    <th class="p-2.5">UID</th>
+                    <th class="p-2.5">Infrastructure Asset</th>
+                    <th class="p-2.5">Inspector</th>
+                    <th class="p-2.5">Severity</th>
+                    <th class="p-2.5">Review Status</th>
+                  </tr>
+                </thead>
+                <tbody id="mgr-pending-table" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- DASHBOARD E: SYSTEM ADMINISTRATOR                         -->
+      <!-- ========================================================= -->
+      <div id="dash-view-admin" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border-l-4 border-purple-600 border border-slate-200 shadow-sm">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">Full Platform Governance & Control</span>
+            <h1 class="text-2xl font-bold text-slate-900 mt-1">Administrator System Dashboard</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Manage user accounts, role permissions, AI model versions, system telemetry, and real-time security audit logs.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="switchTab('admin')" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-lg shadow flex items-center space-x-1.5">
+              <i class="fa-solid fa-users-gear"></i><span>Manage Users & RBAC</span>
+            </button>
+            <button onclick="switchTab('models')" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg shadow flex items-center space-x-1.5">
+              <i class="fa-solid fa-brain"></i><span>Model Management</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3" id="admin-kpi-grid"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Role Distribution & Health Telemetry -->
+          <div class="space-y-4">
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Users by Role</h3>
+              <div id="admin-roles-breakdown" class="space-y-2 text-xs"></div>
+            </div>
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-2.5">
+              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Platform Health & Telemetry</h3>
+              <div id="admin-health-panel" class="space-y-2 text-xs"></div>
+            </div>
+          </div>
+
+          <!-- Live System Activity & Audit Logs -->
+          <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Recent System Activity & Security Audit Logs</h3>
+              <span class="text-[11px] text-purple-700 cursor-pointer hover:underline" onclick="switchTab('admin'); switchAdminSubtab('audit');">Full Audit Log &rarr;</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                    <th class="p-2.5">Timestamp</th>
+                    <th class="p-2.5">User</th>
+                    <th class="p-2.5">Action</th>
+                    <th class="p-2.5">Entity</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-audit-preview-table" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- NEW TAB: SYSTEM ADMINISTRATION & RBAC (Administrator Only) -->
+    <section id="tab-admin" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900">System Administration, Users & RBAC Governance</h1>
+          <p class="text-sm text-slate-500">Administrator-only controls for accounts, role permissions, security audit logs, and platform configuration</p>
+        </div>
+        <button onclick="openAdminCreateUserModal()" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-lg shadow flex items-center space-x-2">
+          <i class="fa-solid fa-user-plus"></i><span>Create User Account</span>
+        </button>
+      </div>
+
+      <!-- Admin Sub-Tab Switcher -->
+      <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3 text-xs font-semibold">
+        <button onclick="switchAdminSubtab('users')" id="admin-sub-btn-users" class="px-3.5 py-2 rounded-lg bg-purple-600 text-white shadow-sm">
+          <i class="fa-solid fa-users mr-1.5"></i>User Accounts
+        </button>
+        <button onclick="switchAdminSubtab('permissions')" id="admin-sub-btn-permissions" class="px-3.5 py-2 rounded-lg bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
+          <i class="fa-solid fa-shield-halved mr-1.5"></i>Role Permissions
+        </button>
+        <button onclick="switchAdminSubtab('audit')" id="admin-sub-btn-audit" class="px-3.5 py-2 rounded-lg bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
+          <i class="fa-solid fa-list-check mr-1.5"></i>System Audit Logs
+        </button>
+        <button onclick="switchAdminSubtab('settings')" id="admin-sub-btn-settings" class="px-3.5 py-2 rounded-lg bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
+          <i class="fa-solid fa-sliders mr-1.5"></i>System Settings
+        </button>
+      </div>
+
+      <!-- Sub-panel 1: User Management -->
+      <div id="admin-sub-users" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+          <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Registered System Accounts</h3>
+          <input type="text" id="admin-user-search" oninput="filterAdminUsers()" placeholder="Search username, name, or role..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:outline-none w-full sm:w-64">
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                <th class="p-3">ID</th>
+                <th class="p-3">User Profile</th>
+                <th class="p-3">Department</th>
+                <th class="p-3">Assigned Role</th>
+                <th class="p-3">Account Status</th>
+                <th class="p-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-table" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sub-panel 2: Role Permissions Matrix -->
+      <div id="admin-sub-permissions" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <div>
+          <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">RBAC Role Permissions Matrix</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Configure role capabilities stored in the backend database</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                <th class="p-2.5">Role</th>
+                <th class="p-2.5 text-center">Create Assets</th>
+                <th class="p-2.5 text-center">Delete Assets</th>
+                <th class="p-2.5 text-center">Create Scans</th>
+                <th class="p-2.5 text-center">PE Review</th>
+                <th class="p-2.5 text-center">Maintenance</th>
+                <th class="p-2.5 text-center">Manage Users</th>
+                <th class="p-2.5 text-center">Models</th>
+                <th class="p-2.5 text-center">Audit Logs</th>
+                <th class="p-2.5 text-right">Save</th>
+              </tr>
+            </thead>
+            <tbody id="admin-permissions-table" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sub-panel 3: System Audit Logs -->
+      <div id="admin-sub-audit" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex justify-between items-center">
+          <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Complete Security & Operational Audit Trail</h3>
+          <button onclick="loadAdminAuditLogs()" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-semibold">Refresh</button>
+        </div>
+        <div class="overflow-x-auto max-h-[480px]">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 border-b border-slate-200 sticky top-0">
+                <th class="p-2.5">Timestamp</th>
+                <th class="p-2.5">Username</th>
+                <th class="p-2.5">Action</th>
+                <th class="p-2.5">Entity</th>
+                <th class="p-2.5">Details</th>
+              </tr>
+            </thead>
+            <tbody id="admin-audit-full-table" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Sub-panel 4: System Settings -->
+      <div id="admin-sub-settings" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Platform Configuration & Safety Settings</h3>
+        <form onsubmit="saveAdminSystemSettings(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Default Scale Calibration (mm/pixel)</label>
+            <input type="number" step="0.01" id="set-calib-mm" value="0.25" class="w-full p-2 border border-slate-300 rounded-lg">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Maximum Image Upload Size (MB)</label>
+            <input type="number" id="set-max-upload" value="20" class="w-full p-2 border border-slate-300 rounded-lg">
+          </div>
+          <label class="flex items-center space-x-2 p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <input type="checkbox" id="set-auto-maint" checked class="rounded text-purple-600">
+            <span class="font-semibold text-slate-700">Auto-dispatch Maintenance Tasks for Severe/Critical findings</span>
+          </label>
+          <label class="flex items-center space-x-2 p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <input type="checkbox" id="set-pe-signoff" checked class="rounded text-purple-600">
+            <span class="font-semibold text-slate-700">Require Licensed Civil Engineer Sign-Off for Critical Alerts</span>
+          </label>
+          <div class="md:col-span-2 flex justify-end">
+            <button type="submit" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold shadow">Save System Settings</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 2: ASSET REGISTRY -->
+    <section id="tab-assets" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900">Civil Infrastructure Asset Registry</h1>
+          <p class="text-sm text-slate-500">Managing 8 civil infrastructure categories per project specification</p>
+        </div>
+        <button id="btn-register-asset" onclick="openNewAssetModal()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-md flex items-center space-x-2">
+          <i class="fa-solid fa-plus"></i><span>Register New Asset</span>
+        </button>
+      </div>
+
+      <!-- Filter Controls -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-4 items-center">
+        <div class="flex-1 min-w-[200px]">
+          <input type="text" id="asset-search" oninput="filterAssets()" placeholder="Search asset name, UID, or location..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+        </div>
+        <div>
+          <select id="asset-type-filter" onchange="filterAssets()" class="px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+            <option value="">All 8 Infrastructure Types</option>
+            <option value="Buildings">Buildings</option>
+            <option value="Bridges">Bridges</option>
+            <option value="Roads">Roads</option>
+            <option value="Tunnels">Tunnels</option>
+            <option value="Dams">Dams</option>
+            <option value="Concrete structures">Concrete structures</option>
+            <option value="Retaining walls">Retaining walls</option>
+            <option value="Industrial structures">Industrial structures</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Assets Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="assets-cards-container">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- TAB 3: IMAGE INGESTION & QUALITY ASSESSMENT (Module 3 & 4) -->
+    <section id="tab-inspect" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <h1 class="text-2xl font-bold text-slate-900 mb-1">Field Image Acquisition & Quality Pre-Flight Engine</h1>
+        <p class="text-sm text-slate-500 mb-6">Upload inspection images from mobile cameras, digital SLRs, drones, or public benchmarks with automated blur & low-light verification.</p>
+
+        <form id="upload-form" onsubmit="handleImageUpload(event)" class="space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Asset Selection -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Target Infrastructure Asset</label>
+              <select id="upload-asset-select" onchange="updateInspectionOptions(this.value)" class="w-full p-2.5 text-xs border border-slate-300 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+
+            <!-- Image Source -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Acquisition Modality / Source</label>
+              <select id="upload-source-select" class="w-full p-2.5 text-xs border border-slate-300 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="Mobile Camera">Smartphone Mobile Camera (Field)</option>
+                <option value="Drone Imagery">UAV / Autonomous Drone Imagery</option>
+                <option value="Digital Camera">High-Resolution Digital SLR</option>
+                <option value="Gallery Selection">Archival Gallery Selection</option>
+                <option value="Public Dataset">Public Benchmark (SDNET / CFD / RDD)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Drag & Drop Zone -->
+          <div id="drop-zone" class="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center bg-slate-50 hover:bg-blue-50/50 hover:border-blue-400 transition cursor-pointer" onclick="document.getElementById('file-input').click()">
+            <input type="file" id="file-input" accept="image/*" class="hidden" onchange="handleFileSelect(event)">
+            <div id="drop-prompt" class="space-y-2">
+              <i class="fa-solid fa-cloud-arrow-up text-4xl text-slate-400"></i>
+              <p class="text-sm font-semibold text-slate-700">Drag & drop inspection image here, or browse device</p>
+              <p class="text-xs text-slate-400">Supports JPEG, PNG, TIFF, WebP up to 25 MB (Min. 224x224 px)</p>
+            </div>
+            <!-- Image Preview Box -->
+            <div id="preview-container" class="hidden flex flex-col items-center space-y-3">
+              <img id="image-preview" class="max-h-64 rounded-lg shadow-md border border-slate-200 object-contain" />
+              <div class="flex space-x-2">
+                <button type="button" onclick="rotatePreview(90)" class="px-3 py-1 bg-slate-200 text-slate-700 rounded text-xs hover:bg-slate-300">
+                  <i class="fa-solid fa-rotate-right mr-1"></i>Rotate 90°
+                </button>
+                <button type="button" onclick="resetFileSelect()" class="px-3 py-1 bg-rose-100 text-rose-700 rounded text-xs hover:bg-rose-200">
+                  <i class="fa-solid fa-xmark mr-1"></i>Remove
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pre-Flight Quality Diagnostic Card -->
+          <div id="quality-card" class="hidden bg-slate-100 p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
+            <div class="font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
+              <span>Image Pre-Flight Quality Telemetry</span>
+              <span id="quality-badge" class="px-2 py-0.5 rounded-full font-bold">Checking...</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-slate-600">
+              <div>Resolution: <strong id="diag-res" class="text-slate-800">0x0</strong></div>
+              <div>Blur Score: <strong id="diag-blur" class="text-slate-800">0.0</strong></div>
+              <div>Luminance: <strong id="diag-light" class="text-slate-800">0.0</strong></div>
+              <div>Duplicate: <strong id="diag-dup" class="text-slate-800">None</strong></div>
+            </div>
+          </div>
+
+          <div class="flex justify-end space-x-3">
+            <button type="submit" id="upload-btn" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg shadow-md flex items-center space-x-2">
+              <i class="fa-solid fa-bolt"></i><span>Upload & Run Complete AI Assessment</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 4: MULTI-VIEW AI DAMAGE ANALYSIS SCREEN (Module 18) -->
+    <section id="tab-visualizer" class="hidden space-y-6">
+      <!-- Title & Action Bar -->
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <div class="flex items-center space-x-2">
+            <span id="vis-severity-pill" class="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-100 text-rose-800">Critical</span>
+            <h1 class="text-xl font-bold text-slate-900" id="vis-asset-name">Golden Valley Suspension Bridge Pier 4</h1>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">Inspection UID: <span id="vis-insp-uid" class="font-mono text-slate-700 font-semibold">INSP-001</span> | Analyzed with <span class="font-semibold text-blue-600">InfraScan YOLOv8 + Attention U-Net</span></p>
+        </div>
+        <!-- Export & Action Buttons -->
+        <div class="flex flex-wrap gap-2">
+          <button onclick="downloadReport('pdf')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg shadow flex items-center space-x-1.5">
+            <i class="fa-solid fa-file-pdf"></i><span>PDF Report</span>
+          </button>
+          <button onclick="downloadReport('excel')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow flex items-center space-x-1.5">
+            <i class="fa-solid fa-file-excel"></i><span>Excel</span>
+          </button>
+          <button onclick="downloadReport('csv')" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow flex items-center space-x-1.5">
+            <i class="fa-solid fa-file-csv"></i><span>CSV</span>
+          </button>
+          <button onclick="openWorkOrderModal()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow flex items-center space-x-1.5">
+            <i class="fa-solid fa-wrench"></i><span>Dispatch Work Order</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- AI PREDICTION & CONFIDENCE METRICS BAR -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Metric 1: AI Prediction & Defect Classification -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-3.5">
+          <div class="w-11 h-11 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-xl shrink-0">
+            <i class="fa-solid fa-microscope"></i>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">AI Assessment</div>
+            <div id="vis-prediction-status" class="text-sm font-bold text-slate-800">Assessing...</div>
+          </div>
+        </div>
+
+        <!-- Metric 2: AI Ensemble Confidence Score -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-3.5">
+          <div class="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shrink-0">
+            <i class="fa-solid fa-gauge-high"></i>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">AI Confidence Score</div>
+            <div id="vis-confidence-score" class="text-sm font-bold text-emerald-600">0.0%</div>
+          </div>
+        </div>
+
+        <!-- Metric 3: Crack Morphology Type -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-3.5">
+          <div class="w-11 h-11 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-xl shrink-0">
+            <i class="fa-solid fa-diagram-project"></i>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Defect Classification</div>
+            <div id="vis-crack-type" class="text-sm font-bold text-slate-800">None Detected</div>
+          </div>
+        </div>
+
+        <!-- Metric 4: Surface Condition State -->
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-3.5">
+          <div class="w-11 h-11 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center text-xl shrink-0">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Surface Integrity</div>
+            <div id="vis-surface-state" class="text-sm font-bold text-slate-800">Inspecting...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-NAVIGATION BAR FOR ADVANCED INSPECTION VIEWS -->
+      <div class="bg-white p-2 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-1.5 text-xs font-semibold">
+        <button type="button" onclick="switchVisView('grid')" id="vis-tab-grid" class="vis-subtab-btn px-3 py-2 rounded-lg bg-blue-600 text-white flex items-center space-x-1.5 transition">
+          <i class="fa-solid fa-table-cells"></i><span>4-Way Grid</span>
+        </button>
+        <button type="button" onclick="switchVisView('slider')" id="vis-tab-slider" class="vis-subtab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center space-x-1.5 transition">
+          <i class="fa-solid fa-arrows-left-right"></i><span>Comparison Slider</span>
+        </button>
+        <button type="button" onclick="switchVisView('xai')" id="vis-tab-xai" class="vis-subtab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center space-x-1.5 transition">
+          <i class="fa-solid fa-brain"></i><span>Explainable AI (XAI)</span>
+        </button>
+        <button type="button" onclick="switchVisView('calibration')" id="vis-tab-calibration" class="vis-subtab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center space-x-1.5 transition">
+          <i class="fa-solid fa-ruler-combined"></i><span>Scale Calibration & Geometry</span>
+        </button>
+        <button type="button" onclick="switchVisView('quality')" id="vis-tab-quality" class="vis-subtab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center space-x-1.5 transition">
+          <i class="fa-solid fa-shield-halved"></i><span>Quality Checks</span>
+        </button>
+        <button type="button" onclick="switchVisView('pipeline')" id="vis-tab-pipeline" class="vis-subtab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center space-x-1.5 transition">
+          <i class="fa-solid fa-diagram-project"></i><span>11-Stage Pipeline</span>
+        </button>
+        <button type="button" onclick="switchVisView('augmentations')" id="vis-tab-augmentations" class="vis-subtab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center space-x-1.5 transition">
+          <i class="fa-solid fa-wand-magic-sparkles"></i><span>Data Augmentation</span>
+        </button>
+        <button type="button" onclick="switchVisView('metadata')" id="vis-tab-metadata" class="vis-subtab-btn px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center space-x-1.5 transition">
+          <i class="fa-solid fa-circle-info"></i><span>Inspection Metadata</span>
+        </button>
+      </div>
+
+      <!-- VIEW 1: 4-WAY VISUAL INSPECTION VIEW (Module 18) -->
+      <div id="vis-view-grid" class="vis-view-panel grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- 1. Original Image -->
+        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">1. Original Capture</span>
+            <span class="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">Raw Input</span>
+          </div>
+          <div class="aspect-square bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center">
+            <img id="img-original" src="" class="w-full h-full object-cover" alt="Original Image" />
+          </div>
+        </div>
+
+        <!-- 2. Preprocessed ROI -->
+        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">2. Preprocessed ROI</span>
+            <span class="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">CLAHE + Denoise</span>
+          </div>
+          <div class="aspect-square bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center">
+            <img id="img-preprocessed" src="" class="w-full h-full object-cover" alt="Preprocessed ROI" />
+          </div>
+        </div>
+
+        <!-- 3. Detection & Mask Overlay -->
+        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">3. Crack Mask Overlay</span>
+            <span class="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded">U-Net Segment</span>
+          </div>
+          <div class="aspect-square bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center">
+            <img id="img-overlay" src="" class="w-full h-full object-cover" alt="Mask Overlay" />
+          </div>
+        </div>
+
+        <!-- 4. Grad-CAM Explainable AI Saliency Heatmap -->
+        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">4. Grad-CAM++ Saliency</span>
+            <span class="text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">AI Attention Map</span>
+          </div>
+          <div class="aspect-square bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center">
+            <img id="img-gradcam" src="" class="w-full h-full object-cover" alt="Grad-CAM Saliency" />
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 2: ORIGINAL VS PROCESSED IMAGE COMPARISON SLIDER -->
+      <div id="vis-view-slider" class="vis-view-panel hidden bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Interactive Dual-Image Comparison Slider</h3>
+            <p class="text-xs text-slate-500">Drag vertical divider or use slider to compare raw capture against processed AI representations</p>
+          </div>
+          <!-- Mode Switcher Buttons -->
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <button type="button" onclick="setSliderMode('preprocessed')" id="slider-btn-preprocessed" class="px-2.5 py-1 rounded bg-blue-600 text-white font-medium transition">Preprocessed</button>
+            <button type="button" onclick="setSliderMode('overlay')" id="slider-btn-overlay" class="px-2.5 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 font-medium transition">Mask Overlay</button>
+            <button type="button" onclick="setSliderMode('gradcam')" id="slider-btn-gradcam" class="px-2.5 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 font-medium transition">Grad-CAM++</button>
+          </div>
+        </div>
+
+        <!-- Slider Viewport -->
+        <div class="relative w-full max-w-3xl mx-auto h-[420px] bg-slate-950 rounded-xl overflow-hidden select-none border border-slate-300 shadow-inner" id="comparison-box">
+          <!-- Processed Image (Background / Right Side) -->
+          <img id="comp-img-after" src="" class="absolute inset-0 w-full h-full object-contain pointer-events-none" alt="Processed Output" />
+          <span id="comp-label-after" class="absolute top-3 right-3 px-2 py-1 bg-blue-600/90 text-white text-[10px] font-bold rounded shadow z-10">Preprocessed ROI</span>
+
+          <!-- Original Image (Foreground / Left Side clipped by width) -->
+          <div id="comp-before-wrap" class="absolute inset-y-0 left-0 overflow-hidden w-1/2 border-r-2 border-white shadow-2xl">
+            <img id="comp-img-before" src="" class="absolute inset-0 w-full h-full object-contain pointer-events-none max-w-none" alt="Original Input" />
+            <span class="absolute top-3 left-3 px-2 py-1 bg-slate-900/90 text-white text-[10px] font-bold rounded shadow z-10">Original Capture</span>
+          </div>
+
+          <!-- Draggable Divider Line & Handle -->
+          <div id="comp-divider" class="absolute inset-y-0 left-1/2 w-1 -ml-0.5 bg-white cursor-ew-resize z-20 flex items-center justify-center pointer-events-auto">
+            <div class="w-8 h-8 rounded-full bg-white text-blue-600 shadow-xl border-2 border-blue-600 flex items-center justify-center text-xs font-bold hover:scale-110 transition">
+              <i class="fa-solid fa-arrows-left-right"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Range Slider Control for Precise / Touch Scrolling -->
+        <div class="max-w-md mx-auto flex items-center space-x-3 text-xs text-slate-500">
+          <span class="font-bold text-slate-700">Original (0%)</span>
+          <input type="range" id="comp-range-input" min="0" max="100" value="50" oninput="onComparisonSliderInput(this.value)" class="w-full accent-blue-600 cursor-pointer">
+          <span class="font-bold text-blue-600" id="comp-label-mode-tag">Processed (100%)</span>
+        </div>
+      </div>
+
+      <!-- VIEW 3: EXPLAINABLE AI (XAI) DEEP DIVE -->
+      <div id="vis-view-xai" class="vis-view-panel hidden bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Explainable AI (XAI) & Grad-CAM++ Saliency Analysis</h3>
+            <p class="text-xs text-slate-500">Inspect neural network feature attribution and distinguish AI activations from certified engineering conclusions</p>
+          </div>
+          <!-- View Modes & Opacity Slider -->
+          <div class="flex items-center space-x-3 text-xs">
+            <div class="flex rounded-lg border border-slate-200 overflow-hidden">
+              <button type="button" onclick="setXaiMode('overlay')" id="xai-mode-overlay" class="px-2.5 py-1 bg-blue-600 text-white font-medium">Overlay</button>
+              <button type="button" onclick="setXaiMode('pure')" id="xai-mode-pure" class="px-2.5 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 font-medium">Pure Heatmap</button>
+              <button type="button" onclick="setXaiMode('original')" id="xai-mode-original" class="px-2.5 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 font-medium">Original</button>
+            </div>
+            <div class="flex items-center space-x-1.5 pl-2 border-l border-slate-200">
+              <span class="text-slate-500 font-medium">Heatmap Opacity:</span>
+              <input type="range" id="xai-opacity-slider" min="0" max="100" value="70" oninput="onXaiOpacityChange(this.value)" class="w-20 accent-blue-600 cursor-pointer">
+              <span id="xai-opacity-val" class="font-mono text-slate-700 w-8">70%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          <!-- XAI Visual Viewport -->
+          <div class="relative aspect-video sm:aspect-[4/3] bg-slate-950 rounded-xl overflow-hidden border border-slate-300 shadow-sm flex items-center justify-center">
+            <img id="xai-img-base" src="" class="absolute inset-0 w-full h-full object-contain" alt="Base Image" />
+            <img id="xai-img-heatmap" src="" class="absolute inset-0 w-full h-full object-contain transition-opacity duration-150" style="opacity: 0.7;" alt="Heatmap Overlay" />
+            <div id="xai-badge" class="absolute bottom-3 left-3 px-2 py-1 bg-slate-900/80 backdrop-blur-sm text-white text-[10px] rounded font-mono">Grad-CAM++ Activation Layer: conv5_block3_out</div>
+          </div>
+
+          <!-- XAI Rationale & Engineering Safety Disclaimers -->
+          <div class="space-y-4 text-xs">
+            <div class="bg-blue-50 p-4 rounded-xl border border-blue-200 space-y-2">
+              <div class="flex items-center space-x-2 text-blue-900 font-bold uppercase tracking-wider">
+                <i class="fa-solid fa-microscope text-blue-600"></i>
+                <span>Model Decision Rationale & Feature Attribution</span>
+              </div>
+              <p class="text-blue-950 leading-relaxed" id="xai-rationale-text">
+                The deep neural network identified intense gradient responses along continuous dark linear discontinuities with edge pixel gradients |∇I| > 35. Peak activation weights (0.89 - 0.96) cluster around the central fracture propagation boundary, confirming genuine structural cracking rather than surface dirt or superficial concrete shadows.
+              </p>
+              <div class="grid grid-cols-3 gap-2 pt-2 text-center">
+                <div class="bg-white/80 p-2 rounded border border-blue-100">
+                  <span class="text-[10px] text-slate-500 block uppercase">Peak Saliency</span>
+                  <span class="font-bold text-blue-700 text-sm">0.942</span>
+                </div>
+                <div class="bg-white/80 p-2 rounded border border-blue-100">
+                  <span class="text-[10px] text-slate-500 block uppercase">Attention Focus</span>
+                  <span class="font-bold text-blue-700 text-sm">Central ROI</span>
+                </div>
+                <div class="bg-white/80 p-2 rounded border border-blue-100">
+                  <span class="text-[10px] text-slate-500 block uppercase">False Positive Risk</span>
+                  <span class="font-bold text-emerald-700 text-sm">&lt; 3.2%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Civil Engineering Safety Disclaimer -->
+            <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 space-y-1.5">
+              <div class="flex items-center space-x-2 text-amber-900 font-bold uppercase tracking-wider">
+                <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+                <span>Civil Engineering Safety Disclaimer (ACI 224R-01 / ISO 19650)</span>
+              </div>
+              <p class="text-amber-950 leading-relaxed">
+                Explainable AI heatmaps reflect statistical activations of convolutional feature maps and are intended strictly for forensic engineering decision support. Heatmap saliency does not constitute an official structural engineer endorsement, PE stamp, or certified load rating. Quantitative crack dimensions must be verified by a licensed civil engineer prior to structural remediation or bridge load downgrading.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 4: SCALE CALIBRATION TOOL & QUANTITATIVE CRACK GEOMETRY -->
+      <div id="vis-view-calibration" class="vis-view-panel hidden bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Point-to-Point Optical Scale Calibration Tool</h3>
+            <p class="text-xs text-slate-500">Click 2 points across a known physical marker (e.g. ruler, crack gauge, coin) to calculate real-world millimeters per pixel</p>
+          </div>
+          <span id="calib-status-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Uncalibrated (Pixel Estimates Only)</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          <!-- Interactive Canvas Tool -->
+          <div class="lg:col-span-2 space-y-2">
+            <div class="relative w-full aspect-video sm:aspect-[4/3] bg-slate-950 rounded-xl overflow-hidden border border-slate-300 shadow-inner flex items-center justify-center">
+              <canvas id="calib-canvas" class="max-w-full max-h-full"></canvas>
+            </div>
+            <p class="text-[11px] text-slate-500 italic flex items-center space-x-1">
+              <i class="fa-solid fa-circle-info text-blue-500"></i>
+              <span>Click on the image twice to set Point A and Point B. Dragging is supported.</span>
+            </p>
+          </div>
+
+          <!-- Calibration Controls & Inputs -->
+          <div class="space-y-4 text-xs">
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+              <h4 class="font-bold text-slate-800 uppercase tracking-wider text-xs">Calibration Parameters</h4>
+              
+              <div class="grid grid-cols-2 gap-2 text-[11px]">
+                <div class="bg-white p-2 rounded border border-slate-200">
+                  <span class="text-slate-400 block font-semibold">Point A (x, y)</span>
+                  <span id="calib-pt-a" class="font-mono font-bold text-slate-700">Not selected</span>
+                </div>
+                <div class="bg-white p-2 rounded border border-slate-200">
+                  <span class="text-slate-400 block font-semibold">Point B (x, y)</span>
+                  <span id="calib-pt-b" class="font-mono font-bold text-slate-700">Not selected</span>
+                </div>
+              </div>
+
+              <div>
+                <span class="text-slate-500 font-semibold block mb-1">Pixel Distance (D<sub>px</sub>):</span>
+                <div id="calib-pixel-dist" class="text-base font-mono font-bold text-blue-600 bg-white p-2 rounded border border-slate-200">0.0 px</div>
+              </div>
+
+              <div>
+                <label for="calib-known-mm" class="text-slate-700 font-bold block mb-1">Known Real-World Distance (mm):</label>
+                <div class="flex items-center space-x-2">
+                  <input type="number" step="0.1" id="calib-known-mm" value="50.0" oninput="calculateScalePreview()" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono text-xs">
+                  <span class="text-slate-500 font-bold">mm</span>
+                </div>
+              </div>
+
+              <div>
+                <span class="text-slate-500 font-semibold block mb-1">Calculated Scale Factor:</span>
+                <div id="calib-scale-factor" class="text-sm font-mono font-bold text-emerald-600 bg-white p-2 rounded border border-slate-200">0.0000 mm / pixel</div>
+              </div>
+
+              <div class="flex space-x-2 pt-2">
+                <button type="button" onclick="applyCalibration()" id="calib-apply-btn" class="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold transition flex items-center justify-center space-x-1.5 shadow">
+                  <i class="fa-solid fa-check"></i><span>Apply Calibration</span>
+                </button>
+                <button type="button" onclick="resetCalibrationPoints()" class="py-2 px-3 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded font-semibold transition">
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            <!-- Detailed Geometry & Surface Coverage Card -->
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+              <h4 class="font-bold text-slate-800 uppercase tracking-wider text-xs">Surface Coverage & Morphological Breakdown</h4>
+              <div class="grid grid-cols-2 gap-2 text-[11px]">
+                <div class="p-2 bg-white rounded border border-slate-200">
+                  <span class="text-slate-400 block font-semibold">Total Defect Area</span>
+                  <span id="calib-area-val" class="font-bold text-slate-800">0.00 mm²</span>
+                </div>
+                <div class="p-2 bg-white rounded border border-slate-200">
+                  <span class="text-slate-400 block font-semibold">Defect Pixel Count</span>
+                  <span id="calib-pixels-val" class="font-bold text-slate-800 font-mono">0 px</span>
+                </div>
+                <div class="p-2 bg-white rounded border border-slate-200">
+                  <span class="text-slate-400 block font-semibold">Surface Coverage Ratio</span>
+                  <span id="calib-coverage-val" class="font-bold text-rose-600">0.00%</span>
+                </div>
+                <div class="p-2 bg-white rounded border border-slate-200">
+                  <span class="text-slate-400 block font-semibold">Orientation Axis</span>
+                  <span id="calib-axis-val" class="font-bold text-blue-600">Vertical (90°)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 5: IMAGE QUALITY ASSESSMENT -->
+      <div id="vis-view-quality" class="vis-view-panel hidden bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Pre-Flight Image Quality & Integrity Evaluation</h3>
+            <p class="text-xs text-slate-500">Comprehensive ISO/IEC 25010 data quality checks to prevent erroneous AI predictions caused by blur or lighting artifacts</p>
+          </div>
+          <span id="qual-usability-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Usable for Inspection</span>
+        </div>
+
+        <div class="overflow-x-auto text-xs">
+          <table class="w-full text-left">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b border-slate-200 font-bold text-[11px] uppercase tracking-wider">
+                <th class="p-3">Quality Metric</th>
+                <th class="p-3">Measured Value</th>
+                <th class="p-3">Acceptable Threshold</th>
+                <th class="p-3">Status</th>
+                <th class="p-3">Civil Inspection Impact</th>
+              </tr>
+            </thead>
+            <tbody id="quality-table-body" class="divide-y divide-slate-100">
+              <!-- Populated dynamically via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VIEW 6: 11-STAGE AI PROCESSING PIPELINE VISUALIZATION -->
+      <div id="vis-view-pipeline" class="vis-view-panel hidden bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">11-Stage End-to-End Processing Pipeline</h3>
+            <p class="text-xs text-slate-500">Traceable sequential execution flow from raw image ingestion through to report generation</p>
+          </div>
+          <div class="flex items-center space-x-2 text-xs">
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">● Completed</span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">● Warning</span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700">● Pending</span>
+          </div>
+        </div>
+
+        <!-- Pipeline Flow Cards Grid -->
+        <div id="pipeline-stages-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 text-xs">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+
+      <!-- VIEW 7: DATA AUGMENTATION VISUALIZATION -->
+      <div id="vis-view-augmentations" class="vis-view-panel hidden bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Data Augmentation & Robustness Transformations</h3>
+            <p class="text-xs text-slate-500">Live preview of photometric and geometric transformations applied to enhance model generalization under adverse field conditions</p>
+          </div>
+          <span class="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200">7 Robustness Perturbations</span>
+        </div>
+
+        <div id="augmentations-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+          <!-- Populated dynamically via JS -->
+        </div>
+
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs space-y-1.5">
+          <span class="font-bold text-slate-700 uppercase tracking-wider block">Civil Infrastructure Inspection Model Generalization Rationale</span>
+          <p class="text-slate-600 leading-relaxed">
+            Infrastructure inspection images captured by field drones and handheld cameras vary drastically in ambient lux, standoff distance, and optical angle. Data augmentation forces neural architectures (YOLOv8, Attention U-Net) to learn invariant topological crack geometry rather than memorizing surface coloration or lighting gradients.
+          </p>
+        </div>
+      </div>
+
+      <!-- VIEW 8: INSPECTION METADATA PANEL -->
+      <div id="vis-view-metadata" class="vis-view-panel hidden bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div class="border-b border-slate-100 pb-3">
+          <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Comprehensive Inspection & Asset Metadata</h3>
+          <p class="text-xs text-slate-500">Full ISO 19650 audit trail linking digital asset records with photographic evidence and calibration state</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+          <!-- File Metadata -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex items-center space-x-2 text-slate-700 font-bold uppercase tracking-wider">
+              <i class="fa-solid fa-file-image text-blue-600"></i>
+              <span>File Metadata</span>
+            </div>
+            <div class="space-y-1.5 pt-1 text-[11px]">
+              <div><span class="text-slate-400 block">Filename:</span><strong id="meta-file-name" class="font-mono text-slate-800 break-all">-</strong></div>
+              <div><span class="text-slate-400 block">Format:</span><strong id="meta-file-format" class="text-slate-800">-</strong></div>
+              <div><span class="text-slate-400 block">Dimensions:</span><strong id="meta-file-dims" class="font-mono text-slate-800">-</strong></div>
+              <div><span class="text-slate-400 block">File Size:</span><strong id="meta-file-size" class="text-slate-800">-</strong></div>
+            </div>
+          </div>
+
+          <!-- Inspection Metadata -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex items-center space-x-2 text-slate-700 font-bold uppercase tracking-wider">
+              <i class="fa-solid fa-clipboard-check text-emerald-600"></i>
+              <span>Inspection Session</span>
+            </div>
+            <div class="space-y-1.5 pt-1 text-[11px]">
+              <div><span class="text-slate-400 block">Inspection UID:</span><strong id="meta-insp-uid" class="font-mono text-slate-800">-</strong></div>
+              <div><span class="text-slate-400 block">Timestamp:</span><strong id="meta-insp-date" class="text-slate-800">-</strong></div>
+              <div><span class="text-slate-400 block">Inspector:</span><strong id="meta-insp-user" class="text-slate-800">-</strong></div>
+              <div><span class="text-slate-400 block">Audit Status:</span><strong id="meta-insp-status" class="text-blue-600">-</strong></div>
+            </div>
+          </div>
+
+          <!-- Asset Metadata -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex items-center space-x-2 text-slate-700 font-bold uppercase tracking-wider">
+              <i class="fa-solid fa-bridge text-amber-600"></i>
+              <span>Civil Asset Record</span>
+            </div>
+            <div class="space-y-1.5 pt-1 text-[11px]">
+              <div><span class="text-slate-400 block">Asset Name:</span><strong id="meta-asset-name" class="text-slate-800">-</strong></div>
+              <div><span class="text-slate-400 block">Structure Type:</span><strong id="meta-asset-type" class="text-slate-800">-</strong></div>
+              <div><span class="text-slate-400 block">Material:</span><strong id="meta-asset-material" class="text-slate-800">-</strong></div>
+              <div><span class="text-slate-400 block">GPS Coordinates:</span><strong id="meta-asset-gps" class="font-mono text-slate-800">-</strong></div>
+            </div>
+          </div>
+
+          <!-- Calibration Metadata -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex items-center space-x-2 text-slate-700 font-bold uppercase tracking-wider">
+              <i class="fa-solid fa-ruler-combined text-purple-600"></i>
+              <span>Optical Scale Calibration</span>
+            </div>
+            <div class="space-y-1.5 pt-1 text-[11px]">
+              <div><span class="text-slate-400 block">Calibration State:</span><strong id="meta-calib-state" class="text-slate-800">Uncalibrated</strong></div>
+              <div><span class="text-slate-400 block">Scale Ratio:</span><strong id="meta-calib-ratio" class="font-mono text-slate-800">N/A</strong></div>
+              <div><span class="text-slate-400 block">Reference Object:</span><strong id="meta-calib-ref" class="text-slate-800">None</strong></div>
+              <div><span class="text-slate-400 block">Measurement Units:</span><strong id="meta-calib-unit" class="text-emerald-700">Pixels (Relative)</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- QUANTITATIVE GEOMETRY & TELEMETRY CARDS (Module 9 & 10) -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm text-center">
+          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Crack Length</div>
+          <div class="text-lg font-bold text-slate-800 mt-1" id="val-length">0.0 mm</div>
+          <div class="text-[10px] text-slate-400" id="val-length-px">0 px</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm text-center">
+          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Max Width</div>
+          <div class="text-lg font-bold text-slate-800 mt-1" id="val-max-w">0.0 mm</div>
+          <div class="text-[10px] text-slate-400" id="val-max-w-px">0.0 px</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm text-center">
+          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Avg Width</div>
+          <div class="text-lg font-bold text-slate-800 mt-1" id="val-avg-w">0.0 mm</div>
+          <div class="text-[10px] text-slate-400" id="val-avg-w-px">0.0 px</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm text-center">
+          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Orientation</div>
+          <div class="text-lg font-bold text-slate-800 mt-1" id="val-orient">0.0°</div>
+          <div class="text-[10px] text-blue-600 font-semibold" id="val-orient-class">Vertical</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm text-center">
+          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Branching Nodes</div>
+          <div class="text-lg font-bold text-slate-800 mt-1" id="val-nodes">0</div>
+          <div class="text-[10px] text-slate-400">Junctions</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm text-center">
+          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Crack Density</div>
+          <div class="text-lg font-bold text-rose-600 mt-1" id="val-density">0.00%</div>
+          <div class="text-[10px] text-slate-400">Surface Ratio</div>
+        </div>
+      </div>
+
+      <!-- Severity & Engineering Findings Detail Box with ACI 224R-01 Standards -->
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+          <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Forensic Engineering Assessment & ACI 224R-01 Standards</h3>
+          <span class="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-mono font-medium">Standard: ACI 224R-01 Table 4.1</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 space-y-2">
+            <span class="font-bold text-slate-700 uppercase tracking-wider block">Recommended Maintenance Priority</span>
+            <div class="text-sm font-bold text-amber-700" id="vis-priority">Urgent Engineering Review</div>
+            <p class="text-slate-600 leading-relaxed" id="vis-recommendation">Conduct on-site non-destructive evaluation and load analysis within 3 days.</p>
+          </div>
+          <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 space-y-2">
+            <span class="font-bold text-slate-700 uppercase tracking-wider block">Traceable Defect Rationale</span>
+            <p class="text-slate-600 leading-relaxed" id="vis-rationale">Crack width exceeds 2.50mm critical threshold with active branching junctions.</p>
+          </div>
+        </div>
+
+        <!-- Civil Engineer Sign-Off & Review Panel (Shown only for Civil Engineer & Administrator) -->
+        <div id="vis-engineer-review-box" class="hidden pt-4 border-t border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-indigo-800 uppercase tracking-wider flex items-center space-x-1.5">
+              <i class="fa-solid fa-stamp"></i><span>Civil Engineer Determination & Approval</span>
+            </h4>
+            <span class="text-[11px] text-slate-500">Recorded directly to inspection log & audit trail</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Review Determination</label>
+              <select id="vis-review-status" class="w-full p-2 border border-slate-300 rounded-lg bg-white">
+                <option value="Approved">Approved (Findings Verified)</option>
+                <option value="Needs Engineering Review">Needs Engineering Review (Escalate)</option>
+                <option value="Pending">Pending Further Inspection</option>
+              </select>
+            </div>
+            <div class="md:col-span-2">
+              <label class="block font-bold text-slate-700 mb-1">Structural Engineer Comments</label>
+              <div class="flex gap-2">
+                <input type="text" id="vis-review-notes" placeholder="Enter PE evaluation notes, load-bearing observations, or repair guidance..." class="flex-1 p-2 border border-slate-300 rounded-lg">
+                <button type="button" onclick="submitVisualizerReview()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold shadow shrink-0">
+                  Save Review
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: GEOSPATIAL DAMAGE MAPPING (Module 14) -->
+    <section id="tab-map-view" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900">Geospatial Infrastructure Defect Mapping</h1>
+          <p class="text-sm text-slate-500">Interactive OpenStreetMap with GPS asset geotags and severity color coding</p>
+        </div>
+        <div class="flex items-center space-x-2 text-xs">
+          <span class="inline-block w-3 h-3 rounded-full bg-rose-600"></span><span class="mr-2">Critical</span>
+          <span class="inline-block w-3 h-3 rounded-full bg-orange-500"></span><span class="mr-2">Severe</span>
+          <span class="inline-block w-3 h-3 rounded-full bg-yellow-500"></span><span class="mr-2">Moderate</span>
+          <span class="inline-block w-3 h-3 rounded-full bg-emerald-600"></span><span class="mr-2">Minor</span>
+          <span class="inline-block w-3 h-3 rounded-full bg-blue-600"></span><span>Good</span>
+        </div>
+      </div>
+
+      <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+        <div id="map"></div>
+      </div>
+    </section>
+
+    <!-- TAB 6: HISTORICAL PROGRESSION (Module 15) -->
+    <section id="tab-progression" class="hidden space-y-6">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Damage Progression & Historical Timeline Analysis</h1>
+        <p class="text-sm text-slate-500">Compare structural defect growth rates between past and current inspection cycles</p>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Previous Historical Inspection</label>
+            <select id="prog-prev-select" class="w-full p-2.5 text-xs border border-slate-300 rounded-lg bg-slate-50">
+              <!-- Populated by JS -->
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Current Follow-Up Inspection</label>
+            <select id="prog-curr-select" class="w-full p-2.5 text-xs border border-slate-300 rounded-lg bg-slate-50">
+              <!-- Populated by JS -->
+            </select>
+          </div>
+        </div>
+        <button onclick="runProgressionComparison()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow">
+          <i class="fa-solid fa-code-compare mr-1.5"></i>Analyze Progression & Growth Rate
+        </button>
+      </div>
+
+      <!-- Progression Results Box -->
+      <div id="prog-results-box" class="hidden bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex justify-between items-center pb-3 border-b border-slate-100">
+          <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Defect Progression Summary</h3>
+          <span id="prog-risk-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Steady Progression</span>
+        </div>
+        <p id="prog-summary-text" class="text-xs text-slate-600 leading-relaxed"></p>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <span class="text-[11px] font-bold text-slate-400 uppercase">Length Increase</span>
+            <div id="prog-len-pct" class="text-base font-bold text-slate-800 mt-1">+0.0%</div>
+            <div id="prog-len-mm" class="text-[10px] text-slate-500">+0.0 mm</div>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <span class="text-[11px] font-bold text-slate-400 uppercase">Width Expansion</span>
+            <div id="prog-wid-pct" class="text-base font-bold text-slate-800 mt-1">+0.0%</div>
+            <div id="prog-wid-mm" class="text-[10px] text-slate-500">+0.0 mm</div>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <span class="text-[11px] font-bold text-slate-400 uppercase">Monthly Growth Rate</span>
+            <div id="prog-rate" class="text-base font-bold text-slate-800 mt-1">0.0 mm/mo</div>
+            <div class="text-[10px] text-slate-500">Average Rate</div>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <span class="text-[11px] font-bold text-slate-400 uppercase">Severity Shift</span>
+            <div id="prog-transition" class="text-base font-bold text-blue-600 mt-1">Minor &rarr; Mod</div>
+            <div class="text-[10px] text-slate-500">Classification Trend</div>
+          </div>
+        </div>
+
+        <!-- Historical Growth & Progression Chart -->
+        <div class="pt-4 border-t border-slate-100">
+          <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Crack Dimension Growth Trajectory (Previous vs Current)</h4>
+          <div class="h-64 w-full bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <canvas id="prog-chart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 7: MAINTENANCE WORK ORDERS (Module 16) -->
+    <section id="tab-maintenance" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900">Maintenance Prioritization & Work Orders</h1>
+          <p class="text-sm text-slate-500">Track repair tasks, update rehabilitation status, record completion notes, and monitor SLA deadlines</p>
+        </div>
+        <div class="flex items-center space-x-2 text-xs">
+          <select id="maint-status-filter" onchange="loadMaintenanceTasks()" class="px-3 py-2 border border-slate-300 rounded-lg bg-white">
+            <option value="">All Statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="Assigned">Assigned</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+              <th class="p-3">Work Order & Notes</th>
+              <th class="p-3">Asset ID</th>
+              <th class="p-3">Priority</th>
+              <th class="p-3">Deadline</th>
+              <th class="p-3">Status</th>
+              <th class="p-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="maintenance-table-body" class="divide-y divide-slate-100">
+            <!-- Populated via JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 8: AUTOMATED REPORTS (Module 19) -->
+    <section id="tab-reports" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900">Automated Inspection Reports Center</h1>
+          <p class="text-sm text-slate-500">Export structured civil engineering inspection reports in PDF, CSV, Excel, and JSON</p>
+        </div>
+        <div id="bulk-export-buttons" class="flex space-x-2">
+          <button type="button" onclick="downloadReportWithAuth('/api/v1/reports/bulk/excel', 'InfraScan_Portfolio_Ledger.xlsx')" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow flex items-center space-x-1">
+            <i class="fa-solid fa-file-excel"></i><span>Export Portfolio (Excel)</span>
+          </button>
+          <button type="button" onclick="downloadReportWithAuth('/api/v1/reports/bulk/csv', 'InfraScan_Portfolio_Ledger.csv')" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold shadow flex items-center space-x-1">
+            <i class="fa-solid fa-file-csv"></i><span>Export All Data (CSV)</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center">
+        <input type="text" id="report-search-input" oninput="filterReportsList()" placeholder="Filter reports by asset name, inspection UID or status..." class="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-2">Available Inspection Reports</h3>
+        <div id="reports-list" class="divide-y divide-slate-100">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 9: MODEL ZOO & VERSIONING (Module 21) -->
+    <section id="tab-models" class="hidden space-y-6">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">AI Model Registry & Benchmark Zoo</h1>
+        <p class="text-sm text-slate-500">Deployed architectures and quantitative validation benchmarks from PDF Section 8 & 10</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Deployed Models Table -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-3">Active Production Models</h3>
+          <div id="models-list" class="space-y-3 text-xs">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Quantitative Goals Table -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-3">Project Quantitative Target Goals</h3>
+          <div class="overflow-x-auto text-xs">
+            <table class="w-full text-left">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                  <th class="p-2">Evaluation Metric</th>
+                  <th class="p-2">Target Goal</th>
+                  <th class="p-2">Achieved Benchmark</th>
+                  <th class="p-2">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr>
+                  <td class="p-2 font-medium">Detection mAP@50</td>
+                  <td class="p-2">&ge; 85.0%</td>
+                  <td class="p-2 font-bold text-blue-600">88.4% (YOLOv8n)</td>
+                  <td class="p-2"><span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">MET</span></td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium">Detection Recall</td>
+                  <td class="p-2">&ge; 90.0%</td>
+                  <td class="p-2 font-bold text-blue-600">91.5%</td>
+                  <td class="p-2"><span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">MET</span></td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium">Segmentation Dice</td>
+                  <td class="p-2">&ge; 85.0%</td>
+                  <td class="p-2 font-bold text-blue-600">87.3% (Attn U-Net)</td>
+                  <td class="p-2"><span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">MET</span></td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium">Segmentation IoU</td>
+                  <td class="p-2">&ge; 75.0%</td>
+                  <td class="p-2 font-bold text-blue-600">78.1%</td>
+                  <td class="p-2"><span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">MET</span></td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium">Classification F1</td>
+                  <td class="p-2">&ge; 85.0%</td>
+                  <td class="p-2 font-bold text-blue-600">91.8% (ResNet50)</td>
+                  <td class="p-2"><span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">MET</span></td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium">Inference Latency</td>
+                  <td class="p-2">&lt; 3.0 sec</td>
+                  <td class="p-2 font-bold text-blue-600">0.18 sec (CPU)</td>
+                  <td class="p-2"><span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">MET</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Comprehensive Architecture Comparison Benchmark Table -->
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Multi-Model Architecture Comparison Zoo</h3>
+          <span class="text-xs text-slate-500 font-medium">Comparative Benchmarks on Concrete Infrastructure Datasets (SDNET2018 / Crack500)</span>
+        </div>
+        <div class="overflow-x-auto text-xs">
+          <table class="w-full text-left">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b border-slate-200 font-bold text-[11px] uppercase tracking-wider">
+                <th class="p-3">Model Architecture</th>
+                <th class="p-3">Primary Role</th>
+                <th class="p-3">mAP@50 / Acc</th>
+                <th class="p-3">F1-Score</th>
+                <th class="p-3">Dice / IoU</th>
+                <th class="p-3">Latency (CPU)</th>
+                <th class="p-3">Deployment Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr>
+                <td class="p-3 font-bold text-slate-900">YOLOv8n (Ultralytics)</td>
+                <td class="p-3 text-slate-600">Multi-Class Defect Localization</td>
+                <td class="p-3 font-semibold text-blue-600">88.4% mAP@50</td>
+                <td class="p-3 font-semibold text-slate-800">89.2%</td>
+                <td class="p-3 text-slate-400">N/A (Bounding Box)</td>
+                <td class="p-3 font-mono text-emerald-600">18 ms</td>
+                <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">ACTIVE PRODUCTION</span></td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold text-slate-900">ResNet-50 (Deep CNN)</td>
+                <td class="p-3 text-slate-600">Damage Classification & Saliency</td>
+                <td class="p-3 font-semibold text-blue-600">92.4% Accuracy</td>
+                <td class="p-3 font-semibold text-slate-800">91.8%</td>
+                <td class="p-3 text-slate-400">N/A (Classification)</td>
+                <td class="p-3 font-mono text-emerald-600">26 ms</td>
+                <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">ACTIVE PRODUCTION</span></td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold text-slate-900">Attention U-Net</td>
+                <td class="p-3 text-slate-600">Sub-Millimeter Crack Mask Segmentation</td>
+                <td class="p-3 text-slate-400">N/A (Pixel-Level)</td>
+                <td class="p-3 font-semibold text-slate-800">88.7%</td>
+                <td class="p-3 font-semibold text-blue-600">87.3% Dice / 78.1% IoU</td>
+                <td class="p-3 font-mono text-emerald-600">52 ms</td>
+                <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">ACTIVE PRODUCTION</span></td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold text-slate-900">SegFormer B0 (Transformer)</td>
+                <td class="p-3 text-slate-600">Semantic Surface Defect Segmentation</td>
+                <td class="p-3 text-slate-400">N/A (Pixel-Level)</td>
+                <td class="p-3 font-semibold text-slate-800">87.1%</td>
+                <td class="p-3 font-semibold text-blue-600">85.9% Dice / 76.4% IoU</td>
+                <td class="p-3 font-mono text-slate-600">48 ms</td>
+                <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800">BENCHMARK STANDBY</span></td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold text-slate-500">ConvNeXt-Tiny (Proposed)</td>
+                <td class="p-3 text-slate-500">Transfer Learning Classifier</td>
+                <td class="p-3 text-slate-400 italic">Not Evaluated</td>
+                <td class="p-3 text-slate-400 italic">Not Evaluated</td>
+                <td class="p-3 text-slate-400 italic">Not Evaluated</td>
+                <td class="p-3 text-slate-400 italic">TBD</td>
+                <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500">NOT EVALUATED</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+        </div><!-- End Main Workspace Column -->
+      </div><!-- End Sidebar + Workspace Flex -->
+    </div><!-- End #authenticated-view -->
+
+  </main>
+
+  <!-- MODAL: CIVIL ENGINEER REVIEW -->
+  <div id="engineer-review-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900"><i class="fa-solid fa-stamp text-indigo-600 mr-2"></i>Civil Engineer Inspection Review</h3>
+        <button onclick="closeEngineerReviewModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="handleEngineerReviewSubmit(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="rev-inspection-id">
+        <div class="p-3 bg-indigo-50 rounded-lg border border-indigo-100">
+          <div id="rev-modal-uid" class="font-mono font-bold text-indigo-900">INSP-001</div>
+          <div id="rev-modal-asset" class="text-indigo-700 mt-0.5">Structure details</div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Approval / Determination Status</label>
+          <select id="rev-modal-status" required class="w-full p-2.5 border border-slate-300 rounded-lg bg-white">
+            <option value="Approved">Approved — Findings Verified</option>
+            <option value="Needs Engineering Review">Needs Engineering Review — Further Investigation</option>
+            <option value="Pending">Pending</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Engineering Comments & Structural Notes</label>
+          <textarea id="rev-modal-notes" rows="4" required placeholder="Document crack severity confirmation, structural load recommendations, or rehabilitation directives..." class="w-full p-2.5 border border-slate-300 rounded-lg"></textarea>
+        </div>
+        <div class="flex justify-end space-x-2 pt-2">
+          <button type="button" onclick="closeEngineerReviewModal()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg font-semibold">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold shadow">Record PE Review</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MAINTENANCE REPAIR UPDATE -->
+  <div id="maintenance-update-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900"><i class="fa-solid fa-wrench text-amber-600 mr-2"></i>Update Maintenance Repair Task</h3>
+        <button onclick="closeMaintenanceUpdateModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="handleMaintenanceUpdateSubmit(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="mu-task-id">
+        <div class="p-3 bg-amber-50 rounded-lg border border-amber-200">
+          <div id="mu-task-title" class="font-bold text-amber-900">Task Title</div>
+          <div id="mu-task-meta" class="text-amber-800 mt-0.5">Priority & Deadline</div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Repair Status</label>
+          <select id="mu-status" required class="w-full p-2.5 border border-slate-300 rounded-lg bg-white">
+            <option value="Pending">Pending</option>
+            <option value="Assigned">Assigned</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed (Work Finished)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Maintenance Notes & Completed Work Record</label>
+          <textarea id="mu-notes" rows="4" required placeholder="Describe epoxy injection, surface patching, rebar treatment, materials used, and completion verification..." class="w-full p-2.5 border border-slate-300 rounded-lg"></textarea>
+        </div>
+        <div class="flex justify-end space-x-2 pt-2">
+          <button type="button" onclick="closeMaintenanceUpdateModal()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg font-semibold">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-semibold shadow">Save Repair Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN CREATE USER -->
+  <div id="admin-create-user-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900"><i class="fa-solid fa-user-plus text-purple-600 mr-2"></i>Create System User Account</h3>
+        <button onclick="closeAdminCreateUserModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="handleAdminCreateUser(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Full Name</label>
+          <input type="text" id="acu-fullname" required placeholder="e.g. Jordan Rivera" class="w-full p-2 border border-slate-300 rounded-lg">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Username</label>
+            <input type="text" id="acu-username" required placeholder="j_rivera" class="w-full p-2 border border-slate-300 rounded-lg">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Email</label>
+            <input type="email" id="acu-email" required placeholder="jordan@infrascan.org" class="w-full p-2 border border-slate-300 rounded-lg">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Assign Role</label>
+            <select id="acu-role" required class="w-full p-2 border border-slate-300 rounded-lg bg-white">
+              <option value="Infrastructure Inspector">Infrastructure Inspector</option>
+              <option value="Civil Engineer">Civil Engineer</option>
+              <option value="Maintenance Engineer">Maintenance Engineer</option>
+              <option value="Infrastructure Manager">Infrastructure Manager</option>
+              <option value="Administrator">Administrator</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Department</label>
+            <input type="text" id="acu-dept" required value="Civil Operations" class="w-full p-2 border border-slate-300 rounded-lg">
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Temporary Password</label>
+          <input type="password" id="acu-password" required minlength="6" placeholder="Minimum 6 characters" class="w-full p-2 border border-slate-300 rounded-lg">
+        </div>
+        <div class="flex justify-end space-x-2 pt-2">
+          <button type="button" onclick="closeAdminCreateUserModal()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg font-semibold">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold shadow">Create Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTER NEW ASSET -->
+  <div id="new-asset-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900">Register Civil Infrastructure Asset</h3>
+        <button onclick="closeNewAssetModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="handleCreateAsset(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Asset UID</label>
+          <input type="text" id="m-asset-uid" required placeholder="e.g. BRG-2026-009" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Asset Name</label>
+          <input type="text" id="m-asset-name" required placeholder="e.g. East Valley River Viaduct" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Infrastructure Type</label>
+            <select id="m-asset-type" class="w-full p-2 border border-slate-300 rounded bg-white">
+              <option value="Buildings">Buildings</option>
+              <option value="Bridges">Bridges</option>
+              <option value="Roads">Roads</option>
+              <option value="Tunnels">Tunnels</option>
+              <option value="Dams">Dams</option>
+              <option value="Concrete structures">Concrete structures</option>
+              <option value="Retaining walls">Retaining walls</option>
+              <option value="Industrial structures">Industrial structures</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Material Type</label>
+            <input type="text" id="m-asset-material" required value="Reinforced Concrete" class="w-full p-2 border border-slate-300 rounded">
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Location Description</label>
+          <input type="text" id="m-asset-loc" required placeholder="e.g. Highway 80 Crossing Milepost 21" class="w-full p-2 border border-slate-300 rounded">
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Latitude</label>
+            <input type="number" step="0.0001" id="m-asset-lat" required value="37.7833" class="w-full p-2 border border-slate-300 rounded">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Longitude</label>
+            <input type="number" step="0.0001" id="m-asset-lng" required value="-122.4167" class="w-full p-2 border border-slate-300 rounded">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Year Built</label>
+            <input type="number" id="m-asset-year" required value="1998" class="w-full p-2 border border-slate-300 rounded">
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Responsible Department</label>
+          <input type="text" id="m-asset-dept" required value="Department of Transportation" class="w-full p-2 border border-slate-300 rounded">
+        </div>
+        <div class="pt-2 flex justify-end space-x-2">
+          <button type="button" onclick="closeNewAssetModal()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded font-semibold hover:bg-slate-200">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded font-semibold hover:bg-blue-700 shadow">Save Asset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PIPELINE STAGE TELEMETRY INSPECTOR -->
+  <div id="pipeline-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <div class="flex items-center space-x-2">
+          <span id="pipe-modal-step" class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800">Stage 1</span>
+          <h3 id="pipe-modal-title" class="text-base font-bold text-slate-900">Stage Details</h3>
+        </div>
+        <button onclick="closePipelineModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <span class="font-bold text-slate-700">Description:</span>
+          <p id="pipe-modal-desc" class="text-slate-600 mt-1 leading-relaxed"></p>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <span class="text-[10px] font-bold text-slate-400 uppercase">Execution Status</span>
+            <div id="pipe-modal-status" class="font-bold text-emerald-600 text-sm mt-0.5">Completed</div>
+          </div>
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <span class="text-[10px] font-bold text-slate-400 uppercase">Processing Latency</span>
+            <div id="pipe-modal-latency" class="font-bold text-slate-800 text-sm mt-0.5">18 ms</div>
+          </div>
+        </div>
+        <div>
+          <span class="font-bold text-slate-700">Telemetry & Operational Parameters:</span>
+          <pre id="pipe-modal-telemetry" class="mt-1 p-3 bg-slate-900 text-emerald-400 font-mono text-[11px] rounded-lg overflow-x-auto max-h-48"></pre>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2">
+        <button onclick="closePipelineModal()" class="px-4 py-2 bg-slate-800 text-white rounded text-xs font-semibold hover:bg-slate-700">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-slate-900 text-slate-400 py-6 text-xs border-t border-slate-800 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2">
+      <div>InfraScan Civil Infrastructure Inspection Core &bull; ISO 19650 & ACI 224R Compliance</div>
+      <div class="flex space-x-4">
+        <span>Milestones 1–4 Fully Integrated</span>
+        <a href="/docs" target="_blank" class="hover:text-blue-400">OpenAPI Swagger</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT APP LOGIC -->
+  <script src="/static/app.js"></script>
+</body>
+</html>

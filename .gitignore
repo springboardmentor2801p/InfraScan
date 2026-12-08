@@ -1,0 +1,52 @@
+# Environment & Secret files - NEVER COMMIT TO GITHUB
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Database files
+*.sqlite
+*.sqlite3
+*.db-journal
+infrascan.db
+
+# User uploads & generated reports (preserve sample test images)
+uploads/*
+!uploads/sample_bridge_pier_crack.jpg
+!uploads/sample_dam_spalling.jpg
+!uploads/sample_road_pothole.jpg
+!uploads/.gitkeep
+reports/*
+!reports/.gitkeep
+
+# Operating System & IDE artifacts
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Testing & Logs
+.pytest_cache/
+*.log

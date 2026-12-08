@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  infrascan-core:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: infrascan_platform
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=production
+      - DEBUG=False
+      - SECRET_KEY=infrascan_production_secret_key_civil_infrastructure_2026
+      - DATABASE_URL=sqlite:///./infrascan.db
+      - UPLOAD_DIR=./uploads
+      - REPORTS_DIR=./reports
+    volumes:
+      - infrascan_data:/app/uploads
+      - infrascan_reports:/app/reports
+      - infrascan_db:/app
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/telemetry/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  infrascan_data:
+  infrascan_reports:
+  infrascan_db:
