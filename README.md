@@ -5,7 +5,9 @@ InfraScan is an AI-powered civil infrastructure inspection and damage assessment
 1. **SDNET2018** – Concrete crack classification (`CrackCNN` in `backend/model_training/train_model.py`, weights at `backend/model_training/best_crack_model.pth`).
 2. **RDD2022** – Road damage detection (`YOLO11n` at `backend/models/yolo11n_crack_detection.pt`) and damage type classification (`ResNet18` at `backend/models/rdd2022_crack_type_resnet18.pth`).
 3. **Crack500** – Pixel-level crack segmentation (`U-Net` at `backend/models/unet_crack_segmentation.pth`) with geometry extraction, damage severity estimation, and Explainable AI visualizations (Grad-CAM & Captum).
-
+•	SDNET2018: https://digitalcommons.usu.edu/all_datasets/48/
+•	RDD2022: https://doi.org/10.6084/m9.figshare.21431547
+•	Crack500: https://www.kaggle.com/datasets/pauldavid22/crack50020220509t090436z001
 ---
 
 ## Docker Architecture
