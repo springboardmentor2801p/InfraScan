@@ -181,6 +181,8 @@ Potential future enhancements include:
 
 **Project Context:** Infosys Springboard Virtual Internship 7.0 - Batch 4
 
+**Working Prototype/Website:** https://infrascan.ai.studio/
+
 ---
 
 *InfraScan aims to bring AI-assisted visual inspection and structured infrastructure damage assessment into a unified platform.*
