@@ -1,0 +1,28 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: infrascan-backend
+spec:
+  template:
+    spec:
+      containers:
+        - image: gcr.io/YOUR_GCP_PROJECT/infrascan-backend:latest
+          ports:
+            - containerPort: 8000
+          resources:
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          env:
+            - name: ENABLE_INFRABOT
+              value: "true"
+            - name: CORS_ORIGINS
+              value: "https://your-infrascan-domain.example.com"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
