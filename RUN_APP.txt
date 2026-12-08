@@ -1,0 +1,100 @@
+Run InfraScan after cloning
+
+This guide is for Windows PowerShell and the Roshini branch. The repository contains the app under application/. Docker Compose is the recommended way to run the complete stack; it starts PostgreSQL, the FastAPI backend, and the React frontend together.
+
+1. Install the prerequisites
+
+Install Git and Docker Desktop (Docker Desktop includes Docker Compose). Python, Node.js, and PostgreSQL are installed in the Docker images for this run method, so they do not need separate local installs.
+
+
+winget install --exact --id Git.Git
+winget install --exact --id Docker.DockerDesktop
+
+
+If Windows asks, enable WSL 2 and hardware virtualization, restart, then open Docker Desktop and wait until its engine is running. Verify the tools:
+
+
+git --version
+docker --version
+docker compose version
+docker info
+
+
+2. Clone the project
+
+
+cd $HOME\OneDrive\Desktop
+git clone --branch Roshini https://github.com/springboardmentor2801p/InfraScan.git
+cd .\InfraScan\application
+
+
+Run the remaining commands from the application folder.
+
+3. Create private local secrets
+
+Copy the example environment file and replace its two placeholder passwords with different strong random values. The following PowerShell creates two independent 32-byte URL-safe secrets and writes a private .env file from the template:
+
+
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$dbBytes = New-Object byte[] 32
+$jwtBytes = New-Object byte[] 32
+$rng.GetBytes($dbBytes)
+$rng.GetBytes($jwtBytes)
+$dbPassword = [Convert]::ToBase64String($dbBytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+$jwtSecret = [Convert]::ToBase64String($jwtBytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+$envText = Get-Content .env.example -Raw
+$envText = $envText.Replace('replace-with-a-long-random-password', $dbPassword)
+$envText = $envText.Replace('replace-with-a-different-long-random-secret-of-32-bytes-or-more', $jwtSecret)
+[System.IO.File]::WriteAllText((Join-Path (Get-Location) '.env'), $envText, [System.Text.UTF8Encoding]::new($false))
+Remove-Variable dbBytes, jwtBytes, dbPassword, jwtSecret, envText
+
+
+Keep .env private and do not commit it. It is ignored by Git.
+
+4. Build and start the app
+
+
+docker compose --env-file .env -f docker/docker-compose.yml config --quiet
+docker compose --env-file .env -f docker/docker-compose.yml up --build -d
+docker compose --env-file .env -f docker/docker-compose.yml ps
+
+
+The first build downloads base images and installs dependencies, so it can take several minutes. Wait until the database and backend are healthy and the frontend is running.
+
+If a service does not become healthy, inspect its recent logs:
+
+
+docker compose --env-file .env -f docker/docker-compose.yml logs --tail 100 db backend frontend
+
+
+Open these URLs:
+
+- App: http://localhost:8080
+- API health: http://localhost:8080/api/health
+- API documentation: http://localhost:8080/api/docs
+
+There are no default administrator credentials. Create an admin account in the terminal (the command prompts for its name, email, and password):
+
+
+docker compose --env-file .env -f docker/docker-compose.yml exec backend python create_admin.py
+
+
+5. Stop or restart
+
+Stop the services while keeping the database and uploaded images:
+
+
+docker compose --env-file .env -f docker/docker-compose.yml down
+
+
+Start them again later:
+
+
+docker compose --env-file .env -f docker/docker-compose.yml up -d
+
+
+To intentionally delete the local database and uploaded images as well, use down -v. This permanently deletes the Compose volumes.
+
+Model files
+
+Git excludes model weight files and training datasets. The web app can start without training datasets, but full inference requires approved model checkpoints to be provisioned separately under ml/models/. Follow the project's model artifact approval and verification process before using inference results. AI assessments are decision support and require qualified human review.
