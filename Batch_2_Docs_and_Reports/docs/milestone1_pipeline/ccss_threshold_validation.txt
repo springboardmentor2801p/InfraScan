@@ -1,0 +1,29 @@
+=== CCSS Representative Mask Transformation Diagnostic (T=128) ===
+
+Sample 017.jpg:
+  Raw unique values: 70
+  Raw ringing ripple pixels (values 1-50): 4531
+  Raw crack body pixels (values >= 128): 1404
+  Clean mask crack pixels (T=128): 1404 (100% matches raw crack body)
+  Clean mask unique values: [np.uint8(0), np.uint8(255)] (Clean Binary)
+
+Sample 019.jpg:
+  Raw unique values: 70
+  Raw ringing ripple pixels (values 1-50): 2840
+  Raw crack body pixels (values >= 128): 1774
+  Clean mask crack pixels (T=128): 1774 (100% matches raw crack body)
+  Clean mask unique values: [np.uint8(0), np.uint8(255)] (Clean Binary)
+
+Sample 020.jpg:
+  Raw unique values: 74
+  Raw ringing ripple pixels (values 1-50): 4608
+  Raw crack body pixels (values >= 128): 2789
+  Clean mask crack pixels (T=128): 2789 (100% matches raw crack body)
+  Clean mask unique values: [np.uint8(0), np.uint8(255)] (Clean Binary)
+
+Sample 021.jpg:
+  Raw unique values: 70
+  Raw ringing ripple pixels (values 1-50): 3467
+  Raw crack body pixels (values >= 128): 2350
+  Clean mask crack pixels (T=128): 2350 (100% matches raw crack body)
+  Clean mask unique values: [np.uint8(0), np.uint8(255)] (Clean Binary)

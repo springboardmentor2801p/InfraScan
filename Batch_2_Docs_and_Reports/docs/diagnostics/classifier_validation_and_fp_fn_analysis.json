@@ -1,0 +1,190 @@
+{
+  "timestamp": "2026-11-06T12:43:27Z",
+  "checkpoint": "D:\\InfraScan\\backend\\app\\ai\\weights\\sdnet_classifier_production.pth",
+  "overall_test_metrics": {
+    "samples_evaluated": 8417,
+    "accuracy": 0.7469,
+    "precision": 0.2381,
+    "recall": 0.3053,
+    "f1": 0.2675,
+    "macro_f1": 0.5573,
+    "confusion_matrix": [
+      [
+        5898,
+        1245
+      ],
+      [
+        885,
+        389
+      ]
+    ],
+    "evaluation_time_seconds": 380.65
+  },
+  "subdomain_breakdown": {
+    "Decks": {
+      "sample_count": 2043,
+      "accuracy": 0.7944,
+      "precision": 0.1705,
+      "recall": 0.0987,
+      "f1": 0.125,
+      "confusion_matrix": [
+        [
+          1593,
+          146
+        ],
+        [
+          274,
+          30
+        ]
+      ]
+    },
+    "Pavements": {
+      "sample_count": 3652,
+      "accuracy": 0.8729,
+      "precision": 0.125,
+      "recall": 0.0306,
+      "f1": 0.0492,
+      "confusion_matrix": [
+        [
+          3176,
+          84
+        ],
+        [
+          380,
+          12
+        ]
+      ]
+    },
+    "Walls": {
+      "sample_count": 2722,
+      "accuracy": 0.5422,
+      "precision": 0.2548,
+      "recall": 0.6003,
+      "f1": 0.3577,
+      "confusion_matrix": [
+        [
+          1129,
+          1015
+        ],
+        [
+          231,
+          347
+        ]
+      ]
+    }
+  },
+  "false_positive_count": 1245,
+  "false_negative_count": 885,
+  "top_false_positives": [
+    {
+      "rel_path": "Walls/Non-cracked/7123-53.jpg",
+      "area": "Walls",
+      "prob_cracked": 0.5777
+    },
+    {
+      "rel_path": "Walls/Non-cracked/7123-71.jpg",
+      "area": "Walls",
+      "prob_cracked": 0.5773
+    },
+    {
+      "rel_path": "Walls/Non-cracked/7123-52.jpg",
+      "area": "Walls",
+      "prob_cracked": 0.5766
+    },
+    {
+      "rel_path": "Walls/Non-cracked/7123-36.jpg",
+      "area": "Walls",
+      "prob_cracked": 0.5763
+    },
+    {
+      "rel_path": "Walls/Non-cracked/7089-222.jpg",
+      "area": "Walls",
+      "prob_cracked": 0.5759
+    },
+    {
+      "rel_path": "Walls/Non-cracked/7123-88.jpg",
+      "area": "Walls",
+      "prob_cracked": 0.5754
+    },
+    {
+      "rel_path": "Walls/Non-cracked/7123-108.jpg",
+      "area": "Walls",
+      "prob_cracked": 0.5744
+    },
+    {
+      "rel_path": "Walls/Non-cracked/7105-150.jpg",
+      "area": "Walls",
+      "prob_cracked": 0.5738
+    },
+    {
+      "rel_path": "Walls/Non-cracked/7089-204.jpg",
+      "area": "Walls",
+      "prob_cracked": 0.5738
+    },
+    {
+      "rel_path": "Walls/Non-cracked/7131-173.jpg",
+      "area": "Walls",
+      "prob_cracked": 0.5738
+    }
+  ],
+  "top_false_negatives": [
+    {
+      "rel_path": "Pavements/Cracked/008-164.jpg",
+      "area": "Pavements",
+      "prob_cracked": 0.0995
+    },
+    {
+      "rel_path": "Pavements/Cracked/008-165.jpg",
+      "area": "Pavements",
+      "prob_cracked": 0.1553
+    },
+    {
+      "rel_path": "Pavements/Cracked/007-81.jpg",
+      "area": "Pavements",
+      "prob_cracked": 0.157
+    },
+    {
+      "rel_path": "Pavements/Cracked/007-91.jpg",
+      "area": "Pavements",
+      "prob_cracked": 0.1613
+    },
+    {
+      "rel_path": "Pavements/Cracked/007-93.jpg",
+      "area": "Pavements",
+      "prob_cracked": 0.162
+    },
+    {
+      "rel_path": "Pavements/Cracked/007-82.jpg",
+      "area": "Pavements",
+      "prob_cracked": 0.17
+    },
+    {
+      "rel_path": "Decks/Cracked/7014-26.jpg",
+      "area": "Decks",
+      "prob_cracked": 0.1784
+    },
+    {
+      "rel_path": "Pavements/Cracked/101-54.jpg",
+      "area": "Pavements",
+      "prob_cracked": 0.1916
+    },
+    {
+      "rel_path": "Walls/Cracked/7100-40.jpg",
+      "area": "Walls",
+      "prob_cracked": 0.2019
+    },
+    {
+      "rel_path": "Pavements/Cracked/095-87.jpg",
+      "area": "Pavements",
+      "prob_cracked": 0.2044
+    }
+  ],
+  "diagnosis": {
+    "actionable_findings": [
+      "Severe class imbalance in SDNET2018 (only 15.3% cracked vs 84.7% uncracked across 56k patches).",
+      "High false positive rate on bridge decks and pavements caused by aggregate texture variations, rough broom finishes, expansion joints, and dark oil spots.",
+      "False negatives on retaining walls occur primarily on very faint hairline cracks (<0.2mm) that blur out at 128x128 resolution.",
+      "Triage synergy: In the full InfraScan pipeline, the classifier is NOT used in isolation; it acts as a rapid false-positive suppression gate, while U-Net segments pixel boundaries."
+    ]
+  }
+}

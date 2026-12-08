@@ -1,0 +1,31 @@
+================================================================================
+   INFRASCAN MILESTONE 1 — CPU DATASET PIPELINE DRY RUN & SMOKE TESTS
+================================================================================
+
+[1/3] Testing SDNET2018 Classification Pipeline...
+  -> Total eligible samples: 39252
+  -> Batch Images Tensor: [4, 3, 128, 128] dtype=torch.float32 range=[0.09, 0.94]
+  -> Batch Labels: [1, 0, 0, 0]
+  -> CrossEntropy Loss: 0.8698 (Finite=True)
+  -> Backward Grad Norm: 9.9494 (NaN/Inf Free=True)
+  -> Status: [PASSED]
+
+[2/3] Testing CrackSeg Segmentation Pipeline (Train, Val, Test Splits)...
+  -> Splits: Train=8063, Validation=1422, Test=1695
+  -> Batch Images: [4, 3, 256, 256], Masks: [4, 1, 256, 256]
+  -> Mask Unique Values: [0.0, 1.0]
+  -> Hybrid Dice+BCE Loss: 0.8473 (Finite=True)
+  -> Backward Grad Norm: 0.5642 (NaN/Inf Free=True)
+  -> Status: [PASSED]
+
+[3/3] Testing CCSS Road-Crack Segmentation Pipeline...
+  -> Splits: Train=721, Validation=181, Test=226
+  -> Batch Images: [4, 3, 256, 256], Masks: [4, 1, 256, 256]
+  -> Mask Unique Values: [0.0, 1.0]
+  -> Hybrid Dice+BCE Loss: 0.9282 (Finite=True)
+  -> Backward Grad Norm: 0.5274 (NaN/Inf Free=True)
+  -> Status: [PASSED]
+
+================================================================================
+OVERALL PIPELINE STATUS: [ALL TESTS PASSED]
+================================================================================

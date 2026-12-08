@@ -1,0 +1,100 @@
+{
+  "timestamp": "2026-10-23T04:08:43Z",
+  "device": "cpu",
+  "pytorch_version": "2.10.0+cpu",
+  "datasets": {
+    "sdnet2018": {
+      "dataset_name": "SDNET2018-Classification",
+      "total_eligible_samples": 39252,
+      "class_distribution": {
+        "Cracked": 5934,
+        "Non-cracked": 33318,
+        "Total": 39252
+      },
+      "batch_shape_images": [
+        4,
+        3,
+        128,
+        128
+      ],
+      "batch_shape_labels": [
+        4
+      ],
+      "label_values": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "finite_loss": true,
+      "loss_value": 0.8698,
+      "grad_norm": 9.9494,
+      "has_nan_or_inf_gradients": false,
+      "smoke_test_passed": true,
+      "execution_time_ms": 1944.68
+    },
+    "crackseg": {
+      "dataset_name": "CrackSeg-Segmentation",
+      "split_counts": {
+        "train": 8063,
+        "validation": 1422,
+        "test": 1695,
+        "excluded_leaked": 118
+      },
+      "batch_shape_images": [
+        4,
+        3,
+        256,
+        256
+      ],
+      "batch_shape_masks": [
+        4,
+        1,
+        256,
+        256
+      ],
+      "mask_unique_values": [
+        0.0,
+        1.0
+      ],
+      "finite_loss": true,
+      "loss_value": 0.8473,
+      "grad_norm": 0.5642,
+      "has_nan_or_inf_gradients": false,
+      "smoke_test_passed": true,
+      "execution_time_ms": 773.46
+    },
+    "ccss": {
+      "dataset_name": "CCSS-RoadSegmentation",
+      "split_counts": {
+        "train": 721,
+        "validation": 181,
+        "test": 226,
+        "defect_free_train": 21
+      },
+      "batch_shape_images": [
+        4,
+        3,
+        256,
+        256
+      ],
+      "batch_shape_masks": [
+        4,
+        1,
+        256,
+        256
+      ],
+      "mask_unique_values": [
+        0.0,
+        1.0
+      ],
+      "finite_loss": true,
+      "loss_value": 0.9282,
+      "grad_norm": 0.5274,
+      "has_nan_or_inf_gradients": false,
+      "smoke_test_passed": true,
+      "execution_time_ms": 613.73
+    }
+  },
+  "all_smoke_tests_passed": true
+}
