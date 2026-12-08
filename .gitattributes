@@ -1,2 +1,0 @@
-application/ml/data/external/ccic_mendeley_v1/original/*.rar filter=lfs diff=lfs merge=lfs -text
-application/ml/data/external/ccsd_ozgenel_v1/original/*.rar filter=lfs diff=lfs merge=lfs -text
