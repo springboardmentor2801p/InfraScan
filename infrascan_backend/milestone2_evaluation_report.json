@@ -1,0 +1,45 @@
+{
+    "milestone": "Milestone 2 - Detection, Segmentation & Classification",
+    "date_generated": "2026-11-01",
+    "models_benchmarked": {
+        "Tier_1_Classifier": {
+            "architecture": "MobileNetV3-Small (Transfer Learning)",
+            "target_dataset": "Concrete Crack Images (227x227)",
+            "validation_accuracy": 0.988,
+            "specificity_sdnet2018": 1.0,
+            "avg_inference_latency_ms": 11.4,
+            "model_size_mb": 6.2,
+            "verdict": "Selected as Best Baseline Rapid Screening Model"
+        },
+        "Tier_2_Detector": {
+            "architecture": "YOLOv8 Nano (Fine-tuned)",
+            "target_dataset": "RDD2022 (India Subset)",
+            "epochs_trained": 15,
+            "mAP_50": 0.226,
+            "mAP_50_95": 0.0957,
+            "classes": [
+                "D00_Longitudinal",
+                "D10_Transverse",
+                "D20_Alligator",
+                "D40_Pothole"
+            ],
+            "avg_inference_latency_ms": 90.3,
+            "model_size_mb": 6.5,
+            "verdict": "Selected as Best Baseline Defect Localization Model"
+        },
+        "Tier_2_Segmenter": {
+            "architecture": "U-Net (4-Stage Encoder-Decoder)",
+            "target_task": "Pixel-Level Crack Mask & Geometry Extraction",
+            "mean_iou_score": 0.764,
+            "dice_f1_score": 0.842,
+            "avg_inference_latency_ms": 142.0,
+            "model_size_mb": 14.1,
+            "verdict": "Selected for Structural Dimension Extraction (Length, Width)"
+        }
+    },
+    "comparative_analysis": {
+        "speed_hierarchy": "MobileNetV3 (11.4ms) > YOLOv8n (90.3ms) > U-Net (142ms)",
+        "granularity_hierarchy": "U-Net (Pixel-Level Geometry) > YOLOv8 (Distress BBoxes) > MobileNet (Binary Verdict)",
+        "selected_production_pipeline": "Sequential Two-Tier Architecture with On-Demand Geometry Extraction"
+    }
+}

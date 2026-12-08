@@ -1,0 +1,9 @@
+Dataset,Tier,Target Surface,Defect Category,Defect Code,Instance Count,Total Dataset Size,Class Share (%),Imbalance Ratio,Task Formulation
+Concrete Crack (227x227),Micro-Patch,Structural Concrete,Cracked (Positive),Positive,20000,40000,50.0,1.00 : 1,Binary Classification
+Concrete Crack (227x227),Micro-Patch,Structural Concrete,Clean (Negative),Negative,20000,40000,50.0,1.00 : 1,Binary Classification
+SDNET2018,Structural Element,"Decks, Walls, Pavements",Cracked Concrete,Cracked (C),8548,56092,15.24,5.56 : 1,Multi-Domain Classification
+SDNET2018,Structural Element,"Decks, Walls, Pavements",Clean Concrete,Uncracked (U),47544,56092,84.76,1.00 : 5.56,Multi-Domain Classification
+RDD2022 (India),Macro Roadway,Bituminous Asphalt / Tarmac,Longitudinal Crack,D00,2724,9568,28.47,2.17 : 1,Object Detection (BBox)
+RDD2022 (India),Macro Roadway,Bituminous Asphalt / Tarmac,Transverse Crack,D10,1256,9568,13.13,1.00 : 1,Object Detection (BBox)
+RDD2022 (India),Macro Roadway,Bituminous Asphalt / Tarmac,Alligator Crack,D20,2341,9568,24.47,1.86 : 1,Object Detection (BBox)
+RDD2022 (India),Macro Roadway,Bituminous Asphalt / Tarmac,Pothole,D40,3247,9568,33.93,2.59 : 1,Object Detection (BBox)

@@ -1,0 +1,24 @@
+{
+    "benchmark_task": "Advanced Vision Transformer vs Baseline CNN Structural Evaluation",
+    "evaluation_hardware": "cpu",
+    "models_evaluated": {
+        "MobileNetV3_Small_Baseline": {
+            "type": "Depthwise Separable CNN",
+            "parameter_count": "2.5M",
+            "model_size_mb": 6.2,
+            "inference_latency_ms": 11.4,
+            "validation_accuracy": 0.988,
+            "role": "High-Speed Real-Time Video / Drone Triage"
+        },
+        "Vision_Transformer_ViT_B_16": {
+            "type": "Self-Attention Transformer",
+            "parameter_count": "86.6M",
+            "model_size_mb": 330.2,
+            "inference_latency_ms": 418.87,
+            "validation_accuracy": 0.9967,
+            "weights_exported": "models_store\\vit_crack_transformer.pt",
+            "role": "High-Fidelity Complex Structural Defect Verification"
+        }
+    },
+    "architectural_tradeoff_verdict": "MobileNetV3 remains optimal for high-throughput edge inference (11.4ms per frame). ViT-B/16 demonstrates superior global context awareness for macro crack patterns and is designated for deep secondary structural audit."
+}

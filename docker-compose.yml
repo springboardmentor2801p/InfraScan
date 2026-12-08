@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: infrascan_postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: infrascan_admin
+      POSTGRES_PASSWORD: InfraScan@2026
+      POSTGRES_DB: infrascan_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - infrascan_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U infrascan_admin -d infrascan_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./infrascan_backend
+      dockerfile: Dockerfile
+    container_name: infrascan_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+pg8000://infrascan_admin:InfraScan%402026@db:5432/infrascan_db
+      SECRET_KEY: infrascan-super-secret-jwt-key-2026
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 1440
+    ports:
+      - "8000:8000"
+    volumes:
+      - infrascan_uploads:/app/uploads
+
+  frontend:
+    build:
+      context: ./infrascan-frontend
+      dockerfile: Dockerfile
+    container_name: infrascan_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  infrascan_pgdata:
+  infrascan_uploads:

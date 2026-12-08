@@ -1,0 +1,25 @@
+﻿# Secrets & Credentials
+.env
+.env.*
+*client_secret*.json
+
+# Python & Virtual Environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Node & Frontend Builds
+node_modules/
+dist/
+
+# Datasets, Logs & Uploads
+datasets/
+uploads/
+runs/
+
+# Heavy ML Model Weights
+*.pt
+*.pth
+*.onnx.data
+models_store/
