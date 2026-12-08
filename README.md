@@ -1,173 +1,241 @@
 # InfraScan — AI-Powered Crack & Damage Assessment for Civil Infrastructure
 
-[![Platform](https://img.shields.io/badge/Platform-FastAPI%20%7C%20OpenCV%20%7C%20PyTorch%20%7C%20Tailwind-blue)](#)
-[![Compliance](https://img.shields.io/badge/Standard-ACI%20224R--01%20%7C%20FHWA%20BIRM-emerald)](#)
-[![Milestones](https://img.shields.io/badge/Milestones-1%20%7C%202%20%7C%203%20%7C%204%20Verified-success)](#)
+**InfraScan** is a full-stack web platform for civil infrastructure inspection, crack and surface-damage analysis, quantitative crack geometry estimation, role-based workflow management, geospatial mapping, maintenance prioritization, and automated engineering report generation.
 
-InfraScan is an enterprise-grade, automated artificial intelligence platform designed for civil structural inspection and damage assessment. Built to evaluate reinforced concrete, prestressed concrete, masonry, and asphalt across eight critical infrastructure categories (*Buildings, Bridges, Roads, Tunnels, Dams, Concrete structures, Retaining walls, Industrial structures*), InfraScan combines deep learning defect detection, pixel-level crack segmentation, morphological geometry estimation, explainable AI (Grad-CAM++), geospatial defect mapping, historical progression tracking, and automated engineering report generation.
-
----
-
-## 1. Traceability Checklist: PDF Tasks to Implementation Files
-
-### Milestone 1: Week 1 & 2 – Project Initialization, Dataset & Core Setup
-| Task from PDF Specification | Implementation File(s) | Verification Status |
-|---|---|---|
-| **Define project objectives and inspection workflows** | `Milestone_1/docs/architecture_spec.md`, `shared/database/models.py` | Verified (Automated & Documented) |
-| **Identify target infrastructure types (8 types)** | `Milestone_1/asset_management/asset_routes.py`, `shared/database/models.py` | Verified (Tested in `test_milestone_1.py`) |
-| **Select appropriate public damage datasets** | `Milestone_1/dataset_analysis/dataset_catalog.py` (SDNET2018, CFD, RDD, Crack500) | Verified (5 Benchmarks cataloged) |
-| **Understand dataset structure and annotations** | `Milestone_1/dataset_analysis/dataset_catalog.py` | Verified |
-| **Perform exploratory data analysis (EDA)** | `Milestone_1/dataset_analysis/eda_analyzer.py` | Verified (Statistical distribution generated) |
-| **Analyze defect categories and class distribution** | `Milestone_1/dataset_analysis/eda_analyzer.py` | Verified (Imbalance ratio & classes profiled) |
-| **Design system architecture** | `Milestone_1/docs/architecture_spec.md` | Verified |
-| **Design database schema** | `Milestone_1/docs/database_schema.md`, `shared/database/models.py` | Verified (12 Relational Entities) |
-| **Create UI wireframes** | `Milestone_1/docs/ui_wireframes.md` | Verified |
-| **Set up frontend and backend environments** | `shared/config/settings.py`, `requirements.txt`, `.env.example` | Verified |
-| **Implement authentication and role-based access** | `Milestone_1/auth_module/security.py`, `rbac.py`, `auth_routes.py` | Verified (JWT + 5 Roles tested) |
-| **Implement infrastructure asset management** | `Milestone_1/asset_management/asset_routes.py`, `inspection_routes.py` | Verified (Full CRUD operational) |
-| **Implement image upload** | `Milestone_1/upload_validation/upload_service.py`, `upload_routes.py` | Verified (Rotation, Cropping, Uploads) |
-| **Build initial image preprocessing pipeline** | `Milestone_1/upload_validation/validator.py`, `shared/utils/image_utils.py` | Verified (Laplacian blur & luminance check) |
+> [!NOTE]
+> **Implementation Transparency for Faculty Review**
+> This repository contains a complete, locally runnable FastAPI + HTML/JavaScript web application covering Milestones 1–4 (authentication, strict 5-role RBAC, asset and inspection management, image validation, preprocessing, computer-vision crack/defect analysis, interactive calibration, geospatial mapping, historical progression comparison, maintenance work orders, notifications, and PDF/Excel/CSV/JSON reporting).
+>
+> The current inference pipeline is implemented using **deterministic computer vision and image-processing algorithms (OpenCV, NumPy, SciPy)** rather than locally trained deep-learning weight files. Public datasets (SDNET2018, Concrete Crack Images for Classification, RDD2022, CrackForest, and CRACK500) are **catalogued as metadata references** for future deep-learning training; they are **not** bundled in this repository and were **not** used to train local `.pt` weights. See [`docs/DATASET.md`](docs/DATASET.md) and [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) for full details.
 
 ---
 
-### Milestone 2: Week 3 & 4 – Crack Detection, Segmentation & Classification
-| Task from PDF Specification | Implementation File(s) | Verification Status |
-|---|---|---|
-| **Implement image quality assessment** | `Milestone_1/upload_validation/validator.py`, `shared/utils/image_utils.py` | Verified (Blur & low-light tested) |
-| **Implement image preprocessing** | `Milestone_2/preprocessing_engine/preprocessing_pipeline.py` | Verified (CLAHE, bilateral filter, sharpening) |
-| **Develop baseline crack classification model** | `Milestone_2/crack_detection/yolo_detector.py` | Verified (Normal vs Damaged surface) |
-| **Implement crack detection using YOLO** | `Milestone_2/crack_detection/yolo_detector.py` | Verified (Bounding boxes & confidence) |
-| **Implement crack segmentation using U-Net** | `Milestone_2/crack_segmentation/unet_segmentor.py` | Verified (Pixel-level binary masks) |
-| **Generate crack masks** | `Milestone_2/crack_segmentation/unet_segmentor.py`, `shared/utils/image_utils.py` | Verified (Red mask overlays & contours) |
-| **Implement crack type classification** | `Milestone_2/crack_classification/classifier.py` | Verified (8 morphology types) |
-| **Implement crack geometry extraction** | `Milestone_2/geometry_extraction/geometry_engine.py` | Verified (Length, width, orientation, branching) |
-| **Calculate segmentation metrics** | `Milestone_2/evaluation/metrics_calculator.py` | Verified (Dice: 87.3%, IoU: 78.1%) |
-| **Compare detection and segmentation models** | `Milestone_2/evaluation/metrics_calculator.py` | Verified (YOLOv8 vs Faster R-CNN, etc.) |
-| **Generate model evaluation reports** | `Milestone_2/docs/model_evaluation_report.md` | Verified |
+## Documentation Index
+
+- **[`docs/DATASET.md`](docs/DATASET.md)** — Complete audit of the 5 public datasets referenced in `dataset_catalog.py` (verified sources, URLs, authors/institutions, licenses, and actual usage status) plus local synthetic/test imagery.
+- **[`docs/PROJECT_ARCHITECTURE.md`](docs/PROJECT_ARCHITECTURE.md)** — System architecture covering frontend, FastAPI backend, image-processing pipeline, SQLite/SQLAlchemy database schema, and end-to-end inspection data flow.
+- **[`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md)** — Detailed breakdown of all modules actually implemented in code versus planned/future features.
 
 ---
 
-### Milestone 3: Week 5 & 6 – Damage Assessment, Advanced AI & Analytics
-| Task from PDF Specification | Implementation File(s) | Verification Status |
-|---|---|---|
-| **Implement multi-class surface damage detection** | `Milestone_3/surface_damage_engine/defect_detector.py` | Verified (Spalling, corrosion, potholes) |
-| **Train advanced CNN/Transformer models** | `Milestone_3/docs/model_evaluation_report.md`, `shared/database/models.py` | Verified (ViT, SegFormer, ResNet) |
-| **Implement damage severity assessment** | `Milestone_3/severity_assessment/severity_engine.py` | Verified (Minor, Moderate, Severe, Critical) |
-| **Implement crack length and width estimation** | `Milestone_2/geometry_extraction/geometry_engine.py` | Verified (Metric scale & uncertainty bounds) |
-| **Develop explainable AI visualizations** | `Milestone_3/explainable_ai/gradcam_engine.py` | Verified (Grad-CAM++ saliency overlays) |
-| **Implement infrastructure damage mapping** | `Milestone_3/damage_mapping/mapping_engine.py` | Verified (GeoJSON & Leaflet integration) |
-| **Implement historical inspection comparison** | `Milestone_3/historical_progression/progression_analyzer.py` | Verified (Crack growth deltas & monthly rates) |
-| **Develop maintenance prioritization workflow** | `Milestone_3/maintenance_prioritization/workflow_engine.py` | Verified (Automated work orders & deadlines) |
-| **Build infrastructure inspection dashboards** | `Milestone_4/dashboards/dashboard_service.py` | Verified (4 Role-tailored dashboards) |
-| **Generate damage analytics** | `Milestone_3/damage_mapping/mapping_engine.py`, `dashboard_service.py` | Verified (Hotspot clusters & severity stats) |
+## 1. Project Objectives
+
+1. Standardize digital civil infrastructure inspections across **8 target infrastructure categories**: *Buildings, Bridges, Roads, Tunnels, Dams, Concrete structures, Retaining walls,* and *Industrial structures*.
+2. Enforce **role-based access control (RBAC)** across 5 operational personas (*Infrastructure Inspector, Civil Engineer, Maintenance Engineer, Infrastructure Manager,* and *Administrator*) at both the UI and API levels.
+3. Automate image pre-flight quality assessment (format, size, resolution, Laplacian blur, brightness, contrast, noise) and optical preprocessing (CLAHE, bilateral filtering, unsharp masking).
+4. Detect and segment surface cracks and secondary defects, extract crack geometry (pixel and calibrated millimeter length/width, orientation, branching junctions, surface density), and generate visual attention heatmaps.
+5. Support engineering review sign-off, ACI 224R-01 rule-based severity scoring, geospatial visualization, historical progression comparison, maintenance work-order tracking, notifications, and multi-format report exports (PDF, Excel, CSV, JSON).
 
 ---
 
-### Milestone 4: Week 7 & 8 – Reporting, Testing, Integration & Deployment
-| Task from PDF Specification | Implementation File(s) | Verification Status |
-|---|---|---|
-| **Complete infrastructure dashboards** | `frontend/templates/index.html`, `frontend/static/app.js` | Verified (Interactive UI widgets) |
-| **Implement automated inspection reports** | `Milestone_4/reporting_system/report_generator.py` | Verified (Comprehensive data bindings) |
-| **Add PDF/CSV/Excel export** | `Milestone_4/reporting_system/report_generator.py` | Verified (ReportLab PDF, OpenPyXL, CSV) |
-| **Implement notifications and alerts** | `Milestone_4/notification_system/alert_service.py` | Verified (5 Alert tiers: Info to Critical) |
-| **Integrate all AI models with backend APIs** | `Milestone_4/api_integration/main.py` | Verified (FastAPI unified gateway) |
-| **Complete frontend-backend integration** | `frontend/templates/index.html`, `frontend/static/app.js` | Verified (Modern responsive SPA) |
-| **Perform end-to-end testing** | `Milestone_4/tests/test_milestone_4.py` | Verified (Full lifecycle tested) |
-| **Perform API testing** | `Milestone_4/tests/test_milestone_4.py` | Verified (Auth, Assets, Mapping, Reports) |
-| **Perform image inference testing** | `Milestone_2/tests/test_milestone_2.py`, `Milestone_3/tests/test_milestone_3.py` | Verified |
-| **Perform geospatial integration testing** | `Milestone_3/tests/test_milestone_3.py` | Verified (Leaflet GeoJSON verified) |
-| **Perform security testing** | `Milestone_1/tests/test_milestone_1.py` | Verified (JWT, bcrypt, RBAC) |
-| **Optimize model inference** | `Milestone_2/preprocessing_engine/preprocessing_pipeline.py` | Verified (Fast OpenCV vectorization) |
-| **Optimize database queries** | `shared/database/models.py`, `db.py` | Verified (Indexed primary & foreign keys) |
-| **Dockerize the application** | `Milestone_4/deployment/Dockerfile`, `docker-compose.yml` | Verified |
-| **Deploy the application** | `run_server.py`, `Milestone_4/deployment/` | Verified (Local & containerized) |
-| **Configure monitoring and logging** | `Milestone_4/monitoring_logging/telemetry.py` | Verified (`/telemetry/health` & audit trail) |
-| **Prepare final documentation** | `README.md`, `Milestone_X/docs/` | Verified (Complete documentation package) |
-| **Prepare final presentation and demonstration** | `shared/sample_data/seed_data.py`, `frontend/` | Verified (Live interactive walkthrough) |
+## 2. Key Features Implemented
+
+### Core Operational Platform
+- **Authentication & Strict 5-Role RBAC:** JWT authentication, bcrypt password hashing, per-role dashboards, dynamically scoped sidebar navigation, frontend route guards, and FastAPI HTTP `401`/`403` enforcement.
+- **Role-Specific Dashboards:** Five distinct dashboards (`Infrastructure Inspector`, `Civil Engineer`, `Maintenance Engineer`, `Infrastructure Manager`, `Administrator`) backed by live SQLite queries.
+- **Infrastructure Asset Registry:** Full CRUD (role-gated) for civil assets with GPS coordinates, construction year, material type, department, and condition score.
+- **Image Ingestion & Quality Assessment:** Multipart uploads (`.jpg`, `.jpeg`, `.png`, `.bmp`, `.tiff`, `.webp`), rotation/cropping, duplicate hash checks, and a 7-parameter optical quality report.
+
+### Inspection Analysis & Visualization
+- **Computer-Vision Analysis Pipeline:**
+  - Preprocessing (`CLAHE`, bilateral filter, unsharp masking, 7 optical augmentation previews)
+  - Crack localization with bounding boxes & Non-Maximum Suppression (NMS)
+  - Binary crack segmentation mask & 1-pixel morphological skeleton extraction
+  - Crack geometry estimation (length, max/avg width, orientation, branching nodes, crack density %)
+  - Rule-based crack morphology classification (8 categories)
+  - Multi-class surface defect detection (corrosion, spalling, potholes, exposed reinforcement, moisture streaks, surface deterioration)
+  - Multi-scale gradient saliency / Grad-CAM++-inspired attention heatmap overlays
+- **Interactive AI Visualizer (8 Sub-Views):** 4-Way Grid, Draggable Comparison Slider, Explainable AI Opacity Viewer, Point-to-Point Scale Calibration Canvas (`mm/px`), Quality Checks, 11-Stage Pipeline Telemetry, Data Augmentations, and Inspection Metadata.
+- **Geospatial Mapping & Progression:** Interactive Leaflet / OpenStreetMap map with severity-colored markers and damage hotspots, plus multi-inspection temporal growth comparison charts.
+
+### Governance, Reporting & Testing
+- **Civil Engineer Review Workflow:** Approve or flag inspections (`Approved` / `Needs Engineering Review`) with structural notes recorded to the database and audit trail.
+- **Maintenance Prioritization & Work Orders:** Auto-dispatched work orders for Severe/Critical findings, SLA deadlines, status updates (`Pending`, `Assigned`, `In Progress`, `Completed`), and repair notes.
+- **Automated Reporting Center:** Single-inspection **PDF** (with embedded imagery and PE sign-off block), multi-sheet **Excel (`.xlsx`)**, **CSV**, and **JSON**, plus multi-inspection **Portfolio Bulk Excel/CSV** exports.
+- **Event-Driven Notifications:** 5 alert levels (*Informational, Low, Medium, High, Critical*) triggered on inspection creation, analysis completion, damage detection, severe findings, reviews, maintenance assignment/deadlines, and report generation.
+- **Administrator Governance Panel:** User account creation, role assignment, account activation/deactivation, database-backed Role Permissions Matrix, searchable Security Audit Logs, Model Registry status toggles, and System Settings.
+- **Automated Test Suite:** 77 unit, API, end-to-end, geospatial, inference, and 5-role RBAC security tests (`unittest` + FastAPI `TestClient`).
 
 ---
 
-## 2. All 22 Modules Architecture Mapping
+## 3. Technologies Used
 
+| Layer | Technologies Actually Used in This Codebase |
+| :--- | :--- |
+| **Backend API** | Python 3.10+, FastAPI, Uvicorn, Pydantic v2, PyJWT, bcrypt, python-multipart |
+| **Database & ORM** | SQLite (default local `infrascan.db`), SQLAlchemy 2.0 ORM (`psycopg2-binary` included for optional PostgreSQL) |
+| **Image Processing & Vision** | OpenCV (`opencv-python-headless`), NumPy, SciPy, Pillow, scikit-learn |
+| **Reporting & Data Export** | ReportLab (PDF), OpenPyXL (`.xlsx`), Python `csv`, Pandas, Matplotlib |
+| **Frontend (SPA)** | HTML5, Tailwind CSS (CDN), Vanilla JavaScript (`frontend/static/app.js`), Font Awesome, Chart.js, Leaflet.js |
+| **Testing & Containers** | Python `unittest`, FastAPI `TestClient` (`httpx`), Docker (`Dockerfile`, `docker-compose.yml`), Render (`render.yaml`) |
+
+> *Note: PyTorch, Ultralytics YOLO, and Hugging Face Transformers are **not** installed in `requirements.txt` and are planned for future deep-learning training phases.*
+
+---
+
+## 4. Project Structure
+
+```text
+InfraScanProject/
+├── README.md                         # Project overview & setup guide (this file)
+├── LICENSE                           # MIT License
+├── requirements.txt                  # Python dependencies
+├── run_server.py                     # Local Uvicorn entry point (port 8000)
+├── Start_InfraScan.bat               # Windows one-click launch script
+├── Dockerfile / docker-compose.yml   # Container configuration
+├── render.yaml / Procfile            # Cloud hosting configuration
+├── docs/                             # Faculty submission documentation
+│   ├── DATASET.md                    # Verified public dataset catalog & local data audit
+│   ├── PROJECT_ARCHITECTURE.md       # System architecture & inspection lifecycle
+│   └── IMPLEMENTATION.md             # Implemented vs. planned feature breakdown
+├── frontend/
+│   ├── templates/index.html          # Single-page web UI (all 5 role dashboards & modules)
+│   └── static/app.js                 # Frontend state, RBAC sidebar/guards, charts & API client
+├── shared/
+│   ├── config/settings.py            # Environment settings & thresholds
+│   ├── database/db.py                # SQLAlchemy engine, session & SQLite migrations
+│   ├── database/models.py            # 14 relational tables (Users, Assets, Inspections, etc.)
+│   ├── schemas/schemas.py            # Pydantic request/response schemas
+│   ├── sample_data/seed_data.py      # Initial 5 role accounts, 8 assets & 3 synthetic sample images
+│   └── utils/image_utils.py          # Skeletonization & crack geometry helpers
+├── Milestone_1/
+│   ├── auth_module/                  # JWT auth, bcrypt security, RBAC & Admin endpoints
+│   ├── asset_management/             # Infrastructure asset & inspection CRUD/review routes
+│   ├── upload_validation/            # File upload, EXIF/crop/rotate & optical quality checks
+│   ├── dataset_analysis/             # Public dataset reference catalog & synthetic EDA profile
+│   └── tests/                        # Milestone 1 & auth integration tests
+├── Milestone_2/
+│   ├── preprocessing_engine/         # CLAHE, bilateral filter, sharpening, tiling & augmentations
+│   ├── crack_detection/              # Morphological + contour + NMS crack localizer
+│   ├── crack_segmentation/           # Binary fissure mask & skeleton generator
+│   ├── crack_classification/         # 8-category geometric crack morphology classifier
+│   ├── geometry_extraction/          # Distance transform & calibrated/uncalibrated metrics
+│   ├── evaluation/                   # Dice/IoU metric functions & reference benchmark tables
+│   └── tests/                        # Milestone 2 unit tests
+├── Milestone_3/
+│   ├── advanced_ai_engine/           # OpenCV/SciPy feature, attention-mask & multi-defect engines
+│   ├── surface_damage_engine/        # Multi-class surface defect detector (corrosion, spalling, etc.)
+│   ├── severity_assessment/          # ACI 224R-01 rule-based severity & priority scoring
+│   ├── explainable_ai/               # Gradient saliency / Grad-CAM++-inspired heatmaps
+│   ├── damage_mapping/               # GeoJSON generator & hotspot intensity calculator
+│   ├── historical_progression/       # Temporal growth deltas & monthly progression rates
+│   ├── maintenance_prioritization/   # Multi-factor priority matrix & auto work-order dispatch
+│   ├── damage_analytics/             # Portfolio-wide SQL analytics
+│   └── tests/                        # Milestone 3 unit tests
+└── Milestone_4/
+    ├── api_integration/main.py       # Unified FastAPI application gateway (50 routes)
+    ├── dashboards/                   # 5 role-specific dashboard aggregation services
+    ├── reporting_system/             # PDF, Excel, CSV, JSON & bulk portfolio exporters
+    ├── notification_system/          # Event-driven notification engine (5 severity tiers)
+    ├── monitoring_logging/           # Health probe, audit queries & structured JSON logger
+    └── tests/                        # E2E, API, inference, geospatial, security & 5-role RBAC tests
 ```
-InfraScan Unified Architecture
-├── Module 1:  User Authentication & RBAC        --> Milestone_1/auth_module/
-├── Module 2:  Infrastructure Asset Management  --> Milestone_1/asset_management/
-├── Module 3:  Image Capture & Ingestion         --> Milestone_1/upload_validation/
-├── Module 4:  Image Preprocessing Engine       --> Milestone_2/preprocessing_engine/
-├── Module 5:  Crack Detection Engine (YOLO)    --> Milestone_2/crack_detection/
-├── Module 6:  Crack Segmentation Engine (U-Net)--> Milestone_2/crack_segmentation/
-├── Module 7:  Crack Type Classification        --> Milestone_2/crack_classification/
-├── Module 8:  Surface Damage Detection Engine  --> Milestone_3/surface_damage_engine/
-├── Module 9:  Crack Geometry & Measurement     --> Milestone_2/geometry_extraction/
-├── Module 10: Damage Severity Assessment       --> Milestone_3/severity_assessment/
-├── Module 11: Advanced Deep Learning Engine    --> Milestone_3/docs/model_evaluation_report.md
-├── Module 12: Explainable AI (Grad-CAM++)      --> Milestone_3/explainable_ai/
-├── Module 13: Model Training & Evaluation      --> Milestone_2/evaluation/
-├── Module 14: Geospatial Defect Mapping        --> Milestone_3/damage_mapping/
-├── Module 15: Damage Progression Analysis      --> Milestone_3/historical_progression/
-├── Module 16: Maintenance Prioritization       --> Milestone_3/maintenance_prioritization/
-├── Module 17: Role-Based Dashboards            --> Milestone_4/dashboards/
-├── Module 18: Damage Analysis Visualizer       --> frontend/templates/index.html & app.js
-├── Module 19: Automated Inspection Reports     --> Milestone_4/reporting_system/
-├── Module 20: Notification & Alert Engine      --> Milestone_4/notification_system/
-├── Module 21: Model Management & Versioning    --> shared/database/models.py & API
-└── Module 22: Testing, Telemetry & Deployment  --> Milestone_4/deployment/ & tests/
-```
 
 ---
 
-## 3. Quickstart & Installation
+## 5. Installation Steps
 
 ### Prerequisites
-* Python 3.10+ (Tested on Python 3.11, 3.12, 3.14)
-* Modern web browser (Chrome, Firefox, Edge, Safari)
+- **Python 3.10+** (tested on Python 3.11 and Python 3.14 on Windows 11)
+- `pip` package manager
+- Modern web browser (Chrome, Edge, Firefox)
 
-### 1. Install Dependencies
-```bash
-pip install -r requirements.txt
-```
+### Step-by-Step Setup
 
-### 2. Start the InfraScan Platform
-```bash
-# From workspace root:
-python run_server.py
+1. **Clone the repository and enter the project directory:**
+   ```bash
+   git clone <your-github-repo-url>
+   cd InfraScanProject
+   ```
 
-# Or directly from inside InfraScanProject:
-cd InfraScanProject
-python run_server.py
-```
+2. **Create and activate a virtual environment (recommended):**
+   ```powershell
+   # Windows PowerShell
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   ```
+   ```bash
+   # macOS / Linux
+   python3 -m venv .venv
+   source .venv/bin/activate
+   ```
 
-### 3. Open Web Application
-* **Portal Interface:** [http://127.0.0.1:8000](http://127.0.0.1:8000)
-* **Interactive Swagger API Docs:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-* **Redoc Specification:** [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
+3. **Install Python dependencies:**
+   ```bash
+   pip install -r requirements.txt
+   ```
 
----
-
-## 4. Pre-Configured Personas for Testing
-
-You can instantly switch personas in the top navigation bar dropdown:
-
-| Role | Username | Password |
-|---|---|---|
-| **Civil Engineer** | `civil_eng` | `engineer123` |
-| **Field Inspector** | `inspector` | `inspector123` |
-| **Maintenance Lead** | `maint_eng` | `maint123` |
-| **Infrastructure Manager** | `manager` | `manager123` |
-| **Administrator** | `admin` | `admin123` |
+4. **Configure environment variables (optional):**
+   Copy `.env.example` to `.env` and adjust `SECRET_KEY` or `DATABASE_URL` if needed. By default, InfraScan uses a zero-configuration local SQLite database (`infrascan.db`).
 
 ---
 
-## 5. Running the Complete Automated Test Suite
+## 6. How to Run the Backend and Frontend
 
+InfraScan serves **both the FastAPI REST API backend and the web frontend** from a single integrated Uvicorn server (no separate `npm` build server is required).
+
+### Option A: Run Directly with Python
 ```bash
-# Run all tests across Milestones 1, 2, 3, and 4:
-python -m unittest discover -s InfraScanProject -p "test_*.py"
+python run_server.py
+```
+*(On Windows, you can also double-click `Start_InfraScan.bat`.)*
+
+### Option B: Run with Uvicorn Directly
+```bash
+uvicorn Milestone_4.api_integration.main:app --host 0.0.0.0 --port 8000
 ```
 
-All 23 unit and integration tests execute with zero failures:
-* `Milestone 1 Suite`: 6 tests passing (Auth, RBAC, Asset CRUD, Pre-flight validation, Transform)
-* `Milestone 2 Suite`: 6 tests passing (CLAHE, YOLO Detection, U-Net Segmentation, Geometry, Metrics)
-* `Milestone 3 Suite`: 6 tests passing (Surface Defect, Severity Scoring, Grad-CAM, GeoJSON, Timeline)
-* `Milestone 4 Suite`: 5 tests passing (PDF/CSV/Excel Generation, Dashboards, Alerts, Telemetry, APIs)
+### Option C: Run with Docker Compose
+```bash
+docker-compose up --build -d
+```
+
+### Access URLs
+- **Web Application (Frontend):** http://localhost:8000/
+- **Interactive API Docs (Swagger UI):** http://localhost:8000/docs
+- **Health Check Endpoint:** http://localhost:8000/health
+
+---
+
+## 7. Usage Instructions & Seeded Role Accounts
+
+On first startup, `seed_data.py` automatically creates the SQLite tables, 5 role accounts, 8 civil infrastructure assets, default RBAC role permissions, and 3 synthetic sample images in `uploads/`.
+
+### Seeded Accounts for Testing All 5 Roles
+
+| Role | Username | Password | Accessible Interface & Key Capabilities |
+| :--- | :--- | :--- | :--- |
+| **Infrastructure Inspector** | `inspector` | `inspector123` | Own assigned inspections only, assigned assets, create inspection & upload images, view own AI results. |
+| **Civil Engineer** | `civil_eng` | `engineer123` | Engineering review queue, AI analysis & geometry inspection, record PE approval/comments, progression, map, engineering reports. |
+| **Maintenance Engineer** | `maint_eng` | `maint123` | Assigned repair work orders, update repair status (`Pending` → `In Progress` → `Completed`), record maintenance notes, scan 72h deadlines, map. |
+| **Infrastructure Manager** | `manager` | `manager123` | Portfolio health KPIs, severity & monthly trend charts, maintenance progress, geographic hotspots, asset CRUD, departmental & bulk reports. |
+| **Administrator** | `admin` | `admin123` | Full access to all 10 modules including User Management, Role Permissions Matrix, System Audit Logs, Model Registry toggles, and System Settings. |
+
+### Typical Inspection Walkthrough
+1. Sign in as **`inspector`** (`inspector123`), open **New Inspection & Upload**, select an asset, upload an image (or use a sample from `uploads/`), and run analysis.
+2. Inspect the outputs in **My AI Results** (4-Way Grid, Comparison Slider, Heatmap Opacity, Point-to-Point Calibration Canvas, Quality Checks, 11-Stage Pipeline).
+3. Log out and sign in as **`civil_eng`** (`engineer123`) to review the pending inspection, record PE comments, and export PDF/Excel/CSV reports.
+4. Sign in as **`maint_eng`** (`maint123`) to update auto-generated Severe/Critical work orders and log completed repair notes.
+5. Sign in as **`manager`** (`manager123`) for portfolio analytics and bulk exports, or **`admin`** (`admin123`) for user, role-permission, and audit-log governance.
+
+---
+
+## 8. Running Automated Tests
+
+Run all 77 unit, integration, end-to-end, geospatial, inference, and 5-role RBAC security tests from the parent directory or project root:
+
+```bash
+# From inside InfraScanProject/
+python -m unittest discover -t . -s . -p "test_*.py"
+```
+
+To run only the 5-role RBAC security test suite:
+```bash
+python -m unittest Milestone_4.tests.test_rbac_all_roles
+```
+
+---
+
+## 9. License
+
+This project is released under the **MIT License** — see [`LICENSE`](LICENSE) for details. Third-party public datasets referenced in [`docs/DATASET.md`](docs/DATASET.md) retain their own respective licenses.
