@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan | Manage Users</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body class="admin-page">
+
+    <main class="admin-container">
+
+        <!-- Admin Header -->
+        <header class="admin-header">
+            <div>
+                <span class="assets-eyebrow">
+                    INFRASCAN ADMINISTRATION
+                </span>
+
+                <h1>Manage Users &amp; Roles</h1>
+
+                <p>
+                    Create accounts, manage all five system roles, and activate or deactivate users.
+                </p>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <a href="{{ url_for('admin_system') }}"
+                   class="assets-back-button">
+                    System &amp; AI Models
+                </a>
+                <a href="{{ url_for('dashboard') }}"
+                   class="assets-back-button">
+                    ← Back to Dashboard
+                </a>
+            </div>
+        </header>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="assets-messages">
+                    {% for message in messages %}
+                        <p>{{ message }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- User Summary -->
+        <section class="admin-summary">
+            <div class="admin-summary-icon">♙</div>
+
+            <div>
+                <span>Total Registered Users</span>
+                <strong>{{ users|length }}</strong>
+            </div>
+        </section>
+
+        <!-- Create New User Card -->
+        <section class="admin-table-card" style="margin-bottom:24px;">
+            <div class="admin-table-heading">
+                <div>
+                    <h2>Create User Account</h2>
+                    <p>Provision a new InfraScan account and assign one of the five roles.</p>
+                </div>
+            </div>
+            <div style="padding:20px 24px;">
+                <form method="POST" action="{{ url_for('admin_create_user') }}" class="asset-form">
+                    <div class="asset-input-group">
+                        <label for="new_username">Username *</label>
+                        <input type="text" id="new_username" name="username" required minlength="3" placeholder="e.g. inspector_alex">
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="new_password">Password (8+ chars) *</label>
+                        <input type="password" id="new_password" name="password" required minlength="8" placeholder="Minimum 8 characters">
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="new_full_name">Full Name</label>
+                        <input type="text" id="new_full_name" name="full_name" placeholder="Optional full name">
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="new_email">Email</label>
+                        <input type="email" id="new_email" name="email" placeholder="Optional email">
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="new_role">Role *</label>
+                        <select id="new_role" name="role" required>
+                            {% for r in all_roles %}
+                                <option value="{{ r }}">{{ get_role_label(r) }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="asset-form-actions">
+                        <button type="submit" class="save-asset-button">Create Account</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- User Management Table -->
+        <section class="admin-table-card">
+
+            <div class="admin-table-heading">
+                <div>
+                    <h2>User Accounts</h2>
+
+                    <p>
+                        Registered InfraScan accounts, status, and role assignments.
+                    </p>
+                </div>
+            </div>
+
+            <div class="admin-table-wrapper">
+
+                <table class="admin-table">
+
+                    <thead>
+                        <tr>
+                            <th>User ID</th>
+                            <th>Account</th>
+                            <th>Status</th>
+                            <th>Current Role</th>
+                            <th>Update Role</th>
+                            <th>Account Control</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for user in users %}
+
+                        <tr>
+
+                            <!-- User ID -->
+                            <td>
+                                #{{ user.id }}
+                            </td>
+
+                            <!-- Username & Name -->
+                            <td class="admin-username">
+
+                                <span class="user-avatar">
+                                    {{ user.username[:1]|upper }}
+                                </span>
+
+                                <strong>{{ user.username }}</strong>
+                                {% if user.full_name %}
+                                    <div style="font-size:12px;color:#64748b;font-weight:400;">{{ user.full_name }}</div>
+                                {% endif %}
+                                {% if user.email %}
+                                    <div style="font-size:12px;color:#64748b;font-weight:400;">{{ user.email }}</div>
+                                {% endif %}
+
+                            </td>
+
+                            <!-- Account Active Status -->
+                            <td>
+                                {% if user.is_active %}
+                                    <span class="user-role regular-role">Active</span>
+                                {% else %}
+                                    <span class="user-role" style="background:#fee2e2;color:#b91c1c;">Inactive</span>
+                                {% endif %}
+                            </td>
+
+                            <!-- Current Role -->
+                            <td>
+
+                                <span class="user-role
+                                    {% if user.role == 'admin' %}
+                                        admin-role
+                                    {% else %}
+                                        regular-role
+                                    {% endif %}">
+
+                                    {{ get_role_label(user.role) }}
+
+                                </span>
+
+                            </td>
+
+                            <!-- Role Update Form -->
+                            <td>
+
+                                {% if user.id != current_user.id %}
+
+                                <form
+                                    method="POST"
+                                    action="{{ url_for(
+                                        'update_user_role',
+                                        user_id=user.id
+                                    ) }}"
+                                    style="display:flex;gap:8px;align-items:center;"
+                                >
+
+                                    <select
+                                        name="role"
+                                        required
+                                    >
+                                        {% for r in all_roles %}
+                                        <option value="{{ r }}" {% if user.role == r %}selected{% endif %}>
+                                            {{ get_role_label(r) }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+
+                                    <button type="submit">
+                                        Update
+                                    </button>
+
+                                </form>
+
+                                {% else %}
+
+                                <span>
+                                    Current Admin
+                                </span>
+
+                                {% endif %}
+
+                            </td>
+
+                            <!-- Activate / Deactivate & Edit -->
+                            <td>
+                                {% if user.id != current_user.id %}
+                                <form method="POST"
+                                      action="{{ url_for('admin_toggle_user_active', user_id=user.id) }}"
+                                      style="margin-bottom:8px;">
+                                    <button type="submit"
+                                            class="{% if user.is_active %}delete-asset-button{% else %}edit-asset-button{% endif %}">
+                                        {{ "Deactivate" if user.is_active else "Activate" }}
+                                    </button>
+                                </form>
+                                {% endif %}
+
+                                <details>
+                                    <summary style="cursor:pointer;font-size:12px;color:#2563eb;font-weight:600;">Edit / Reset Password</summary>
+                                    <form method="POST" action="{{ url_for('admin_update_user', user_id=user.id) }}" style="margin-top:8px;display:grid;gap:6px;min-width:190px;">
+                                        <input type="text" name="full_name" value="{{ user.full_name or '' }}" placeholder="Full name">
+                                        <input type="email" name="email" value="{{ user.email or '' }}" placeholder="Email">
+                                        <input type="password" name="new_password" minlength="8" placeholder="New password (optional)">
+                                        <button type="submit">Save Details</button>
+                                    </form>
+                                </details>
+                            </td>
+
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+                            <td colspan="6" class="admin-empty">
+                                No registered users found.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <!-- Footer -->
+        <section class="admin-table-card" style="margin-top:24px;">
+            <div class="admin-table-heading">
+                <div>
+                    <h2>Role &amp; Permission Matrix</h2>
+                    <p>Enforced backend RBAC permissions across all five InfraScan roles.</p>
+                </div>
+            </div>
+            <div class="admin-table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Role</th>
+                            <th>Assigned Capabilities &amp; Permissions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in all_roles %}
+                        <tr>
+                            <td>
+                                <span class="user-role {% if r == 'admin' %}admin-role{% else %}regular-role{% endif %}">
+                                    {{ get_role_label(r) }}
+                                </span>
+                            </td>
+                            <td>
+                                <ul style="margin:0;padding-left:18px;line-height:1.7;">
+                                    {% for perm in role_permissions.get(r, []) %}
+                                        <li>{{ perm }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="assets-footer">
+            InfraScan | AI-Powered Infrastructure Assessment
+        </footer>
+
+    </main>
+
+</body>
+</html>

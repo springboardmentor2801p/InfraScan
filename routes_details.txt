@@ -1,0 +1,180 @@
+﻿
+> backend\app.py:416:def create_notification(user_id, title, message, 
+category):
+  backend\app.py:417:    try:
+  backend\app.py:418:        notification = Notification(
+> backend\app.py:435:def calculate_maintenance_priority(inspection):
+  backend\app.py:436:    """Return an initial rule-based maintenance 
+priority and recommendation."""
+  backend\app.py:437:
+> backend\app.py:475:def load_user(user_id):
+  backend\app.py:476:
+  backend\app.py:477:    return db.session.get(
+> backend\app.py:487:def admin_required(view):
+  backend\app.py:488:
+  backend\app.py:489:    @wraps(view)
+> backend\app.py:510:def read_calibration_values():
+  backend\app.py:511:    """
+  backend\app.py:512:    Read optional calibration values.
+> backend\app.py:572:@app.route("/")
+> backend\app.py:573:def home():
+  backend\app.py:574:
+  backend\app.py:575:    if current_user.is_authenticated:
+> backend\app.py:590:@app.route("/register", methods=["GET", "POST"])
+> backend\app.py:591:def register():
+  backend\app.py:592:
+  backend\app.py:593:    if request.method == "POST":
+> backend\app.py:649:@app.route("/login", methods=["GET", "POST"])
+> backend\app.py:650:def login():
+  backend\app.py:651:
+  backend\app.py:652:    if request.method == "POST":
+> backend\app.py:690:@app.route("/dashboard")
+> backend\app.py:691:@login_required
+> backend\app.py:692:def dashboard():
+  backend\app.py:693:
+  backend\app.py:694:    return render_template(
+> backend\app.py:703:@app.route("/admin")
+> backend\app.py:704:@admin_required
+> backend\app.py:705:def admin():
+  backend\app.py:706:
+  backend\app.py:707:    users = User.query.order_by(
+> backend\app.py:715:@app.route(
+  backend\app.py:716:    "/admin/users/<int:user_id>/role",
+  backend\app.py:717:    methods=["POST"]
+> backend\app.py:719:@admin_required
+> backend\app.py:720:def update_user_role(user_id):
+  backend\app.py:721:
+  backend\app.py:722:    user = db.session.get(User, user_id)
+> backend\app.py:772:@app.route("/assets")
+> backend\app.py:773:@login_required
+> backend\app.py:774:def assets():
+  backend\app.py:775:
+  backend\app.py:776:    all_assets = InfrastructureAsset.query.order_by(
+> backend\app.py:786:@app.route("/assets/add", methods=["GET", "POST"])
+> backend\app.py:787:@admin_required
+> backend\app.py:788:def add_asset():
+  backend\app.py:789:
+  backend\app.py:790:    if request.method == "POST":
+> backend\app.py:879:@app.route("/assets/edit/<int:asset_id>", 
+methods=["GET", "POST"])
+> backend\app.py:880:@admin_required
+> backend\app.py:881:def edit_asset(asset_id):
+  backend\app.py:882:
+  backend\app.py:883:    asset = db.get_or_404(
+> backend\app.py:972:@app.route("/assets/delete/<int:asset_id>", 
+methods=["POST"])
+> backend\app.py:973:@admin_required
+> backend\app.py:974:def delete_asset(asset_id):
+  backend\app.py:975:
+  backend\app.py:976:    asset = db.get_or_404(
+> backend\app.py:998:@app.route("/upload", methods=["GET", "POST"])
+> backend\app.py:999:@login_required
+> backend\app.py:1000:def upload_image():
+  backend\app.py:1001:
+  backend\app.py:1002:    if request.method == "POST":
+> backend\app.py:1745:@app.route("/uploads/<path:filename>")
+> backend\app.py:1746:@login_required
+> backend\app.py:1747:def uploaded_file(filename):
+  backend\app.py:1748:
+  backend\app.py:1749:    return send_from_directory(
+> backend\app.py:1762:@app.route("/api/damage-locations")
+> backend\app.py:1763:@login_required
+> backend\app.py:1764:def damage_locations_api():
+  backend\app.py:1765:
+  backend\app.py:1766:    try:
+> backend\app.py:1791:@app.route("/infrastructure-damage-map")
+> backend\app.py:1792:@login_required
+> backend\app.py:1793:def infrastructure_damage_map():
+  backend\app.py:1794:
+  backend\app.py:1795:    inspections = InspectionHistory.query.filter_by(
+> backend\app.py:1929:@app.route("/processed/<path:filename>")
+> backend\app.py:1930:@login_required
+> backend\app.py:1931:def processed_file(filename):
+  backend\app.py:1932:
+  backend\app.py:1933:    processed_dir = os.path.join(
+> backend\app.py:1947:@app.route("/inspection-history")
+> backend\app.py:1948:@login_required
+> backend\app.py:1949:def inspection_history():
+  backend\app.py:1950:
+  backend\app.py:1951:    page = request.args.get("page", 1, type=int)
+> backend\app.py:1975:@app.route("/maintenance-prioritization", 
+methods=["GET", "POST"])
+> backend\app.py:1976:@login_required
+> backend\app.py:1977:def maintenance_prioritization():
+  backend\app.py:1978:
+  backend\app.py:1979:    if request.method == "POST":
+> backend\app.py:2085:@app.route("/notifications")
+> backend\app.py:2086:@login_required
+> backend\app.py:2087:def notifications():
+  backend\app.py:2088:    user_notifications = Notification.query.filter_by(
+  backend\app.py:2089:    user_id=current_user.id
+> 
+backend\app.py:2108:@app.route("/notifications/read/<int:notification_id>", 
+methods=["POST"])
+> backend\app.py:2109:@login_required
+> backend\app.py:2110:def mark_notification_read(notification_id):
+  backend\app.py:2111:    notification = Notification.query.filter_by(
+  backend\app.py:2112:        id=notification_id,
+> backend\app.py:2123:@app.route("/notifications/read-all", 
+methods=["POST"])
+> backend\app.py:2124:@login_required
+> backend\app.py:2125:def mark_all_notifications_read():
+  backend\app.py:2126:    Notification.query.filter_by(
+  backend\app.py:2127:        user_id=current_user.id,
+> backend\app.py:2143:@app.route("/inspection-dashboard")
+> backend\app.py:2144:@login_required
+> backend\app.py:2145:def inspection_dashboard():
+  backend\app.py:2146:
+  backend\app.py:2147:    # Get only the logged-in user's inspection records
+> backend\app.py:2362:def get_damage_category(detection):
+  backend\app.py:2363:    """Get a category label without guessing numeric 
+YOLO class mappings."""
+  backend\app.py:2364:
+> backend\app.py:2391:@app.route("/damage-analytics")
+> backend\app.py:2392:@login_required
+> backend\app.py:2393:def damage_analytics():
+  backend\app.py:2394:
+  backend\app.py:2395:    # --------------------------------
+> backend\app.py:2633:@app.route("/download-damage-analytics")
+> backend\app.py:2634:@login_required
+> backend\app.py:2635:def download_damage_analytics():
+  backend\app.py:2636:
+  backend\app.py:2637:    import csv
+> backend\app.py:2699:@app.route("/download-damage-analytics-excel")
+> backend\app.py:2700:@login_required
+> backend\app.py:2701:def download_damage_analytics_excel():
+  backend\app.py:2702:
+  backend\app.py:2703:    from openpyxl import Workbook
+> backend\app.py:2787:@app.route("/maintenance-dashboard")
+> backend\app.py:2788:@login_required
+> backend\app.py:2789:def maintenance_dashboard():
+  backend\app.py:2790:
+  backend\app.py:2791:    # Get maintenance tasks for logged-in user
+> backend\app.py:2886:@app.route("/download-inspection-report/<int:inspectio
+n_id>")
+> backend\app.py:2887:@login_required
+> backend\app.py:2888:def download_inspection_report(inspection_id):
+  backend\app.py:2889:
+  backend\app.py:2890:    # Get inspection belonging to the logged-in user
+> backend\app.py:3123:@app.route("/inspection-comparison", methods=["GET"])
+> backend\app.py:3124:@login_required
+> backend\app.py:3125:def inspection_comparison():
+  backend\app.py:3126:
+  backend\app.py:3127:    inspections = InspectionHistory.query.filter_by(
+> backend\app.py:3203:@app.route("/api/test", methods=["GET"])
+> backend\app.py:3204:def test_api():
+  backend\app.py:3205:    """
+  backend\app.py:3206:    Simple API connection test.
+> backend\app.py:3216:@app.route("/api/inspection/<int:inspection_id>", 
+methods=["GET"])
+> backend\app.py:3217:@login_required
+> backend\app.py:3218:def inspection_result_api(inspection_id):
+  backend\app.py:3219:    """
+  backend\app.py:3220:    Return actual saved AI inspection results as JSON.
+> backend\app.py:3301:@app.route("/logout", methods=["POST"])
+> backend\app.py:3302:@login_required
+> backend\app.py:3303:def logout():
+  backend\app.py:3304:
+  backend\app.py:3305:    logout_user()
+
+

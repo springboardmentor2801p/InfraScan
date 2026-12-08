@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan | System, AI Models &amp; Config</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="admin-page">
+    <main class="admin-container">
+        <header class="admin-header">
+            <div>
+                <span class="assets-eyebrow">INFRASCAN SYSTEM ADMINISTRATION</span>
+                <h1>System Health, AI Models, Security &amp; Configuration</h1>
+                <p>Monitor API performance, manage AI model versions, broadcast notifications, configure security settings, and inspect audit logs.</p>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <a href="{{ url_for('admin') }}" class="assets-back-button">Manage Users &amp; Roles</a>
+                <a href="{{ url_for('dashboard') }}" class="assets-back-button">← Back to Dashboard</a>
+            </div>
+        </header>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="assets-messages">
+                    {% for message in messages %}
+                        <p>{{ message }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- SYSTEM HEALTH & API PERFORMANCE -->
+        <section class="quality-metrics" style="margin-bottom:24px;">
+            <div class="metric-card"><span>System Health</span><strong>{{ health.status }} (DB {{ health.db_latency_ms }} ms)</strong></div>
+            <div class="metric-card"><span>API &amp; Web Latency</span><strong>Avg {{ health.avg_response_ms }} ms · P95 {{ health.p95_response_ms }} ms</strong></div>
+            <div class="metric-card"><span>Requests &amp; Errors</span><strong>{{ health.total_requests }} total ({{ health.api_requests }} API · {{ health.error_rate_percent }}% err)</strong></div>
+            <div class="metric-card"><span>Stored Media</span><strong>{{ health.stored_uploads }} uploads · {{ health.stored_repair_photos }} repairs</strong></div>
+            <div class="metric-card"><span>Users</span><strong>{{ stats.users }} ({{ stats.active_users }} active)</strong></div>
+            <div class="metric-card"><span>Infrastructure Assets</span><strong>{{ stats.assets }}</strong></div>
+            <div class="metric-card"><span>Inspections &amp; Tasks</span><strong>{{ stats.inspections }} scans · {{ stats.assignments }} assigned</strong></div>
+            <div class="metric-card"><span>Maintenance Orders</span><strong>{{ stats.completed_tasks }} / {{ stats.tasks }} completed</strong></div>
+        </section>
+
+        <!-- SYSTEM & SECURITY CONFIGURATION -->
+        <section class="admin-table-card" style="margin-bottom:24px;">
+            <div class="admin-table-heading">
+                <div>
+                    <h2>Security &amp; System Configurations</h2>
+                    <p>Configure registration policies, AI detection thresholds, alerts, and JWT session settings.</p>
+                </div>
+            </div>
+            <div style="padding:20px 24px;">
+                <form method="POST" action="{{ url_for('admin_update_config') }}">
+                    <div class="admin-table-wrapper">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>Setting Key</th>
+                                    <th>Description</th>
+                                    <th>Value</th>
+                                    <th>Last Updated By</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for cfg in configs %}
+                                <tr>
+                                    <td><strong>{{ cfg.key }}</strong></td>
+                                    <td>{{ cfg.description }}</td>
+                                    <td><input type="text" name="cfg_{{ cfg.key }}" value="{{ cfg.value }}" required></td>
+                                    <td>{{ cfg.updated_by or 'system' }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div style="margin-top:16px;">
+                        <button type="submit" class="save-asset-button">Save System Configurations</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- BROADCAST NOTIFICATIONS -->
+        <section class="admin-table-card" style="margin-bottom:24px;">
+            <div class="admin-table-heading">
+                <div>
+                    <h2>Notification Management &amp; Broadcast</h2>
+                    <p>Send system alerts or operational announcements to all users or a specific role.</p>
+                </div>
+            </div>
+            <div style="padding:20px 24px;">
+                <form method="POST" action="{{ url_for('admin_broadcast_notification') }}" class="asset-form">
+                    <div class="asset-input-group">
+                        <label for="target_role">Target Audience</label>
+                        <select id="target_role" name="target_role">
+                            <option value="all">All Active Users</option>
+                            {% for r in all_roles %}
+                                <option value="{{ r }}">{{ get_role_label(r) }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="notif_category">Category</label>
+                        <select id="notif_category" name="category">
+                            <option value="System Alert">System Alert</option>
+                            <option value="Security Notice">Security Notice</option>
+                            <option value="Maintenance">Maintenance</option>
+                            <option value="Inspection">Inspection</option>
+                        </select>
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="notif_title">Notification Title *</label>
+                        <input type="text" id="notif_title" name="title" required placeholder="e.g. Scheduled Inspection Deadline">
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="notif_message">Message *</label>
+                        <textarea id="notif_message" name="message" rows="2" required placeholder="Enter notification message..."></textarea>
+                    </div>
+                    <div class="asset-form-actions">
+                        <button type="submit" class="save-asset-button">Send Notification Broadcast</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- AI MODEL MANAGEMENT & VERSIONING -->
+        <section class="admin-table-card" style="margin-bottom:24px;">
+            <div class="admin-table-heading">
+                <div>
+                    <h2>AI Model Management &amp; Versioning</h2>
+                    <p>Registered AI models, evaluation metrics, and active deployment status.</p>
+                </div>
+            </div>
+            <div class="admin-table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Version</th>
+                            <th>Model Name</th>
+                            <th>Task</th>
+                            <th>Architecture</th>
+                            <th>Dataset</th>
+                            <th>Evaluation Metrics</th>
+                            <th>Status</th>
+                            <th>Control</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in model_rows %}
+                        <tr>
+                            <td><strong>{{ row.model.version }}</strong></td>
+                            <td>
+                                <strong>{{ row.model.name }}</strong>
+                                {% if row.model.notes %}
+                                    <div style="font-size:12px;color:#64748b;">{{ row.model.notes }}</div>
+                                {% endif %}
+                            </td>
+                            <td>{{ row.model.task_type }}</td>
+                            <td>{{ row.model.architecture }}</td>
+                            <td>{{ row.model.dataset }}</td>
+                            <td>
+                                {% for k, v in row.metrics.items() %}
+                                    <div style="font-size:12px;"><strong>{{ k }}:</strong> {{ v }}</div>
+                                {% endfor %}
+                            </td>
+                            <td>
+                                <span class="user-role {% if row.model.status == 'Active' %}regular-role{% else %}admin-role{% endif %}">
+                                    {{ row.model.status }}
+                                </span>
+                            </td>
+                            <td>
+                                <form method="POST" action="{{ url_for('admin_toggle_model', model_id=row.model.id) }}">
+                                    <button type="submit">{{ "Archive" if row.model.status == "Active" else "Activate" }}</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="padding:20px 24px;border-top:1px solid #e2e8f0;">
+                <h3 style="margin-top:0;">Register New AI Model Version</h3>
+                <form method="POST" action="{{ url_for('admin_create_model') }}" class="asset-form">
+                    <div class="asset-input-group">
+                        <label>Version *</label>
+                        <input type="text" name="version" required placeholder="e.g. v3.1">
+                    </div>
+                    <div class="asset-input-group">
+                        <label>Model Name *</label>
+                        <input type="text" name="name" required placeholder="e.g. SegFormer Crack Segmentation">
+                    </div>
+                    <div class="asset-input-group">
+                        <label>Task Type *</label>
+                        <input type="text" name="task_type" required placeholder="e.g. Semantic Segmentation">
+                    </div>
+                    <div class="asset-input-group">
+                        <label>Architecture *</label>
+                        <input type="text" name="architecture" required placeholder="e.g. SegFormer-B0">
+                    </div>
+                    <div class="asset-input-group">
+                        <label>Dataset *</label>
+                        <input type="text" name="dataset" required placeholder="e.g. Crack500">
+                    </div>
+                    <div class="asset-input-group">
+                        <label>Metrics JSON</label>
+                        <input type="text" name="metrics_json" placeholder='{"dice": "75.0%", "iou": "61.0%"}'>
+                    </div>
+                    <div class="asset-input-group">
+                        <label>Notes</label>
+                        <textarea name="notes" rows="2" placeholder="Model training or deployment notes"></textarea>
+                    </div>
+                    <div class="asset-form-actions">
+                        <button type="submit" class="save-asset-button">Register Model</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- SECURITY & AUDIT LOGS -->
+        <section class="admin-table-card">
+            <div class="admin-table-heading">
+                <div>
+                    <h2>Security &amp; System Audit Logs</h2>
+                    <p>Recent authentication, role changes, config updates, inspection reviews, and maintenance actions (Total: {{ stats.audit_logs }}).</p>
+                </div>
+            </div>
+            <div class="admin-table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>User</th>
+                            <th>Role</th>
+                            <th>Action</th>
+                            <th>Resource</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in logs %}
+                        <tr>
+                            <td>{{ log.created_at.strftime('%d-%m-%Y %H:%M:%S') if log.created_at else '' }}</td>
+                            <td><strong>{{ log.username }}</strong></td>
+                            <td>{{ get_role_label(log.user_role) }}</td>
+                            <td><span class="user-role regular-role">{{ log.action }}</span></td>
+                            <td>{{ log.resource_type }} {% if log.resource_id %}#{{ log.resource_id }}{% endif %}</td>
+                            <td>{{ log.details }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="admin-empty">No audit logs recorded yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="assets-footer">
+            InfraScan | AI-Powered Infrastructure Assessment
+        </footer>
+    </main>
+</body>
+</html>

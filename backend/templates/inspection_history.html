@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Inspection History - InfraScan</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+    <style>
+        .history-container {
+            max-width: 1200px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 25px;
+            background: white;
+        }
+
+        .history-table th,
+        .history-table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .history-table th {
+            background: #1e3a5f;
+            color: white;
+        }
+
+        .history-table tr:nth-child(even) {
+            background: #f2f5f9;
+        }
+
+        .history-button {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 10px 18px;
+            background: #1e3a5f;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        /* PDF DOWNLOAD BUTTON */
+        .download-btn {
+            display: inline-block;
+            padding: 8px 14px;
+            background: #245b91;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .download-btn:hover {
+            background: #17416c;
+        }
+
+        .history-title {
+            color: #1e3a5f;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="history-container">
+
+    <h2 class="history-title">Inspection History</h2>
+
+    <p>View infrastructure damage inspections, review status, and reports.</p>
+
+    <form method="GET" action="{{ url_for('inspection_history') }}" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0;">
+        <label for="status" style="margin:0;">Filter by Status:</label>
+        <select id="status" name="status" style="width:auto;min-width:190px;min-height:38px;padding:7px 12px;">
+            <option value="">All Statuses</option>
+            {% for st in inspection_statuses %}
+                <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" style="min-height:38px;padding:8px 14px;">Filter</button>
+    </form>
+
+    {% if inspections %}
+
+    <div class="table-wrapper">
+        <table class="history-table">
+
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Asset / Type</th>
+                    <th>Inspector</th>
+                    <th>Inspection Date</th>
+                    <th>Damage Count</th>
+                    <th>Severity</th>
+                    <th>Coverage (%)</th>
+                    <th>Workflow Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for item in inspections %}
+
+                <tr>
+                    <td>#{{ item.id }}</td>
+
+                    <td>
+                        {{ item.asset.asset_name if item.asset else (item.infrastructure_type or 'Road') }}
+                        {% if item.location_name %}
+                            <div style="font-size:12px;color:#64748b;">{{ item.location_name }}</div>
+                        {% endif %}
+                    </td>
+
+                    <td>{{ item.inspector.display_name() if item.inspector else item.user_id }}</td>
+
+                    <td>
+                        {{ item.inspected_at.strftime('%d-%m-%Y %I:%M %p') if item.inspected_at else 'N/A' }}
+                    </td>
+
+                    <td>{{ item.detection_count }}</td>
+
+                    <td>{{ item.severity or 'N/A' }}</td>
+
+                    <td>
+                        {{ "%.4f"|format(item.coverage_percent or 0) }}
+                    </td>
+
+                    <td><span class="badge">{{ item.workflow_status or 'Submitted' }}</span></td>
+
+                    <td>
+                        <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+                            <a href="{{ url_for('inspection_detail', inspection_id=item.id) }}"
+                               class="download-btn" style="background:#0f9f8f;">
+                                View / Review
+                            </a>
+                            <a href="{{ url_for('download_inspection_report', inspection_id=item.id) }}"
+                               class="download-btn">
+                                PDF
+                            </a>
+                        </div>
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+            </tbody>
+
+        </table>
+    </div>
+
+    <!-- PAGINATION CONTROLS -->
+    {% if pagination and pagination.pages > 1 %}
+
+    <div class="pagination"
+         style="text-align:center; margin:25px 0;">
+
+        {% if pagination.has_prev %}
+            <a href="{{ url_for('inspection_history', page=pagination.prev_num, status=status_filter) }}"
+               class="history-button">
+                Previous
+            </a>
+        {% endif %}
+
+        <span style="margin: 0 15px; font-weight:bold;">
+            Page {{ pagination.page }} of {{ pagination.pages }}
+        </span>
+
+        {% if pagination.has_next %}
+            <a href="{{ url_for('inspection_history', page=pagination.next_num, status=status_filter) }}"
+               class="history-button">
+                Next
+            </a>
+        {% endif %}
+
+    </div>
+
+    {% endif %}
+
+    {% else %}
+
+    <p>No inspection records found.</p>
+
+    {% endif %}
+    <a href="{{ url_for('dashboard') }}" class="history-button">
+        Back to Dashboard
+    </a>
+
+</div>
+
+</body>
+</html>

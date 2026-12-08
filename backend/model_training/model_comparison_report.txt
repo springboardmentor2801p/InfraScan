@@ -1,0 +1,104 @@
+INFRASCAN
+DETECTION AND SEGMENTATION MODEL COMPARISON
+============================================
+
+1. OBJECTIVE
+
+The objective is to compare the YOLO11n object detection
+model and U-Net crack segmentation model developed for
+the InfraScan project.
+
+2. YOLO11n OBJECT DETECTION MODEL
+
+Dataset: RDD2022
+Test images: 273
+Classes: 4
+
+The YOLO11n model detects and localizes road damage
+using bounding boxes.
+
+Test Results:
+- Precision: 30.56%
+- Recall: 27.68%
+- mAP@50: 20.97%
+- mAP@50-95: 8.66%
+
+3. U-NET SEGMENTATION MODEL
+
+Dataset: Crack500
+Test images: 1,124
+
+The U-Net model performs pixel-level crack segmentation
+and generates binary masks representing crack regions.
+
+Test Results:
+- Dice Coefficient: 68.50%
+- IoU: 52.09%
+- Pixel Precision: 58.90%
+- Pixel Recall: 81.83%
+- Pixel Accuracy: 95.79%
+
+4. KEY DIFFERENCES
+
+YOLO11n:
+- Performs object detection.
+- Identifies different road damage categories.
+- Produces bounding boxes around detected defects.
+- Useful for locating and classifying road damage.
+
+U-Net:
+- Performs semantic segmentation.
+- Identifies individual crack pixels.
+- Produces detailed binary segmentation masks.
+- Useful for visualizing crack shapes and boundaries.
+
+5. COMPARISON AND ANALYSIS
+
+YOLO11n is useful for identifying and locating different
+types of road damage, such as longitudinal cracks,
+transverse cracks, alligator cracks, and potholes.
+
+U-Net provides more detailed information about crack
+regions through pixel-level segmentation. Its predicted
+masks can also be used for crack geometry extraction.
+
+The U-Net test recall of 81.83% indicates that it detects
+a substantial proportion of actual crack pixels, although
+its precision of 58.90% indicates the presence of false
+positive crack pixels.
+
+YOLO11n achieved a test mAP@50 of 20.97%, indicating
+that its detection performance requires further improvement.
+
+6. COMBINED APPLICATION IN INFRASCAN
+
+Both models serve complementary purposes.
+
+- YOLO11n identifies and localizes road damage.
+- U-Net generates detailed crack segmentation masks.
+- Geometry extraction calculates crack area, perimeter,
+  estimated length, width, orientation, and coverage.
+
+Combining detection and segmentation provides a more
+comprehensive road damage assessment workflow.
+
+7. CONCLUSION
+
+The comparison demonstrates that object detection and
+semantic segmentation solve different but complementary
+problems.
+
+YOLO11n identifies and localizes different road damage
+categories, whereas U-Net provides detailed pixel-level
+crack segmentation.
+
+Both models are integrated into the InfraScan project
+to support automated road damage analysis.
+
+Note:
+The models were evaluated on different datasets using
+different evaluation metrics. Therefore, their numerical
+scores should not be interpreted as a direct
+head-to-head performance ranking.
+
+Task Status: COMPLETED

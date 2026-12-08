@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InfraScan | Damage Analytics</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--ink:#172033;--muted:#68758a;--line:#e5eaf1;--blue:#2563eb;--navy:#14213d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,Helvetica,sans-serif;color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:22px 5%;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+header h1{font-size:22px;margin:0 0 5px}header p{margin:0;color:#cbd5e1;font-size:13px}nav{display:flex;gap:10px;flex-wrap:wrap}
+nav a,.export{color:#fff;text-decoration:none;border:1px solid #52617b;padding:9px 12px;border-radius:8px;font-size:13px}
+nav a:hover,.export:hover{background:#263a5e}main{max-width:1250px;margin:28px auto;padding:0 20px}
+.heading{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.heading h2{margin:0 0 6px;font-size:23px}.heading p{margin:0;color:var(--muted);font-size:14px}
+.export{background:var(--blue);border-color:var(--blue);display:inline-block}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:18px}
+.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 3px 12px rgba(20,33,61,.04)}
+.card{padding:19px}.metric-label{font-size:13px;color:var(--muted);margin-bottom:10px}.metric-value{font-size:29px;font-weight:700;letter-spacing:-.5px}.metric-note{font-size:12px;color:var(--muted);margin-top:7px}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.panel{padding:19px;min-width:0}.panel h3{font-size:16px;margin:0 0 5px}.panel p{font-size:12px;color:var(--muted);margin:0 0 14px}
+.chart-wrap{height:285px;position:relative}.table-panel{padding:19px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow-x:auto}
+.table-panel h3{margin:0 0 14px;font-size:16px}table{width:100%;border-collapse:collapse;min-width:760px;font-size:13px}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line)}th{color:#59677d;background:#f8fafc;font-weight:600}td{color:#263247}
+.pill{display:inline-block;padding:5px 9px;border-radius:20px;font-size:11px;font-weight:700;background:#eef2ff;color:#3949ab}
+.empty{padding:35px;text-align:center;color:var(--muted);background:#fff;border:1px dashed #cbd5e1;border-radius:14px}
+.footer{text-align:center;color:#8a96a8;font-size:12px;padding:24px 0 8px}
+@media(max-width:900px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}}
+@media(max-width:520px){.metrics{grid-template-columns:1fr}.metric-value{font-size:25px}main{padding:0 13px}header{padding:18px 5%}}
+.exports{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+}
+</style></head><body>
+<header><div><h1>InfraScan · Damage Analytics</h1><p>Damage patterns and inspection findings from saved AI analyses</p></div>
+<nav><a href="{{ url_for('dashboard') }}">Main Dashboard</a><a href="{{ url_for('inspection_dashboard') }}">Inspection Dashboard</a><a href="{{ url_for('inspection_history') }}">Inspection History</a>{% if current_user.role in ['infrastructure_manager', 'admin'] %}<a href="{{ url_for('maintenance_dashboard') }}">Maintenance Dashboard</a>{% endif %}</nav></header>
+<main>
+<div class="heading">
+    <div>
+        <h2>Damage Analytics Overview</h2>
+        <p>Analytics are calculated from your saved inspection records only.</p>
+    </div>
+
+    <div class="exports">
+        <a class="export" href="{{ url_for('download_damage_analytics') }}">
+            Download CSV Report
+        </a>
+
+        <a class="export" href="{{ url_for('download_damage_analytics_excel') }}">
+            Download Excel Report
+        </a>
+    </div>
+</div><section class="metrics" aria-label="Damage analytics summary">
+<article class="card"><div class="metric-label">Total inspections</div><div class="metric-value">{{ total_inspections }}</div><div class="metric-note">Saved inspection records</div></article>
+<article class="card"><div class="metric-label">Total detected damages</div><div class="metric-value">{{ total_detections }}</div><div class="metric-note">Model-reported detections</div></article>
+<article class="card"><div class="metric-label">Average damage coverage</div><div class="metric-value">{{ average_coverage }}%</div><div class="metric-note">Mean of available coverage estimates</div></article>
+<article class="card"><div class="metric-label">Most common category</div><div class="metric-value" style="font-size:21px">{{ top_category }}</div><div class="metric-note">Based on saved detection labels</div></article>
+</section>
+{% if total_inspections %}
+<section class="charts">
+<article class="panel"><h3>Damage category distribution</h3><p>Counts grouped by labels stored with YOLO detections.</p><div class="chart-wrap"><canvas id="categoryChart"></canvas></div></article>
+<article class="panel"><h3>Severity distribution</h3><p>Number of inspections in each recorded severity group.</p><div class="chart-wrap"><canvas id="severityChart"></canvas></div></article>
+<article class="panel"><h3>Monthly inspection trend</h3><p>Number of inspections recorded each month.</p><div class="chart-wrap"><canvas id="trendChart"></canvas></div></article>
+<article class="panel"><h3>Damage coverage by inspection</h3><p>Recorded estimated coverage percentage for the latest inspections.</p><div class="chart-wrap"><canvas id="coverageChart"></canvas></div></article>
+</section>
+<section class="table-panel"><h3>Recent damage analysis records</h3><table>
+<thead><tr><th>Inspection ID</th><th>Date</th><th>Image</th><th>Detections</th><th>Severity</th><th>Coverage</th><th>Analysis</th></tr></thead><tbody>
+{% for item in recent_inspections %}<tr><td><a href="{{ url_for('inspection_detail', inspection_id=item.id) }}">#{{ item.id }}</a></td><td>{{ item.inspected_at.strftime('%d-%m-%Y %I:%M %p') if item.inspected_at else 'N/A' }}</td><td>{{ item.filename }}</td><td>{{ item.detection_count or 0 }}</td><td><span class="pill">{{ item.severity or 'Not Assessed' }}</span></td><td>{{ '%.2f'|format(item.coverage_percent) if item.coverage_percent is not none else 'N/A' }}{% if item.coverage_percent is not none %}%{% endif %}</td><td>{{ item.analysis_status or 'N/A' }}</td></tr>{% endfor %}
+</tbody></table></section>
+{% else %}<div class="empty"><h3>No inspection data available</h3><p>Upload and analyse an infrastructure image to generate damage analytics.</p></div>{% endif %}
+<div class="footer">InfraScan · AI-assisted visual analytics. Results are not a certified structural safety assessment.</div>
+</main>
+{% if total_inspections %}<script>
+const categoryLabels={{ damage_labels|tojson }},categoryValues={{ damage_values|tojson }};
+const severityLabels={{ severity_labels|tojson }},severityValues={{ severity_values|tojson }};
+const trendLabels={{ trend_labels|tojson }},trendValues={{ trend_values|tojson }};
+const coverageLabels={{ coverage_labels|tojson }},coverageValues={{ coverage_values|tojson }};
+const common={responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}};
+new Chart(document.getElementById('categoryChart'),{type:'doughnut',data:{labels:categoryLabels,datasets:[{data:categoryValues}]},options:common});
+new Chart(document.getElementById('severityChart'),{type:'bar',data:{labels:severityLabels,datasets:[{label:'Inspections',data:severityValues}]},options:{...common,scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+new Chart(document.getElementById('trendChart'),{type:'line',data:{labels:trendLabels,datasets:[{label:'Inspections',data:trendValues,tension:.3,fill:false}]},options:{...common,scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+new Chart(document.getElementById('coverageChart'),{type:'bar',data:{labels:coverageLabels,datasets:[{label:'Coverage (%)',data:coverageValues}]},options:{...common,scales:{y:{beginAtZero:true,title:{display:true,text:'Coverage (%)'}}}}});
+</script>{% endif %}
+</body></html>

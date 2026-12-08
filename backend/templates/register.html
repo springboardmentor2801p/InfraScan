@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan | Create Account</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body class="auth-page">
+
+    <main class="auth-container">
+
+        <section class="auth-brand">
+            <div class="brand-icon">IS</div>
+            <h1>InfraScan</h1>
+            <p>Smart Infrastructure Monitoring</p>
+        </section>
+
+        <section class="auth-card">
+
+            <div class="auth-heading">
+                <h2>Create Account</h2>
+                <p>Join InfraScan to manage infrastructure assessments.</p>
+            </div>
+
+            {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                    <div class="auth-messages">
+                        {% for message in messages %}
+                            <p>{{ message }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <form method="POST" class="auth-form">
+
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input
+                        type="text"
+                        id="username"
+                        name="username"
+                        placeholder="Choose a username"
+                        required
+                        minlength="3"
+                        autocomplete="username">
+                    <small>Minimum 3 characters</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="Create a password"
+                        required
+                        minlength="8"
+                        autocomplete="new-password">
+                    <small>Minimum 8 characters</small>
+                </div>
+
+                <button type="submit" class="auth-button">
+                    Create Account
+                </button>
+
+            </form>
+
+            <div class="auth-footer">
+                <p>Already have an account?
+                    <a href="{{ url_for('login') }}">Sign In</a>
+                </p>
+            </div>
+
+        </section>
+
+        <p class="auth-copyright">
+            © InfraScan | AI-Powered Infrastructure Assessment
+        </p>
+
+    </main>
+
+</body>
+</html>

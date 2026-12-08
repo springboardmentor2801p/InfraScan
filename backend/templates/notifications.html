@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan Notifications</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 30px 16px;
+            font-family: Arial, sans-serif;
+            background: #f4f7fb;
+            color: #1f2937;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 22px;
+        }
+        h1 { margin: 0 0 6px; }
+        .muted { color: #64748b; }
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .button {
+            display: inline-block;
+            border: 0;
+            border-radius: 7px;
+            padding: 10px 14px;
+            background: #1d4ed8;
+            color: white;
+            text-decoration: none;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .button.secondary { background: #475569; }
+        .notification {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-left: 5px solid #94a3b8;
+            border-radius: 9px;
+            padding: 18px;
+            margin-bottom: 13px;
+            box-shadow: 0 2px 7px rgba(15, 23, 42, .04);
+        }
+        .notification.unread { border-left-color: #2563eb; }
+        .notification h3 { margin: 0 0 8px; }
+        .message { margin: 0 0 12px; line-height: 1.5; }
+        .meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            color: #64748b;
+            font-size: 13px;
+        }
+        .tag {
+            display: inline-block;
+            background: #e2e8f0;
+            color: #334155;
+            border-radius: 20px;
+            padding: 4px 9px;
+            margin-right: 7px;
+        }
+        .empty {
+            background: white;
+            padding: 35px;
+            border-radius: 9px;
+            text-align: center;
+            color: #64748b;
+        }
+        form { display: inline; }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <div class="header">
+            <div>
+                <h1>Notifications</h1>
+                <div class="muted">{{ unread_count }} unread notification(s)</div>
+            </div>
+            <div class="actions">
+                {% if unread_count > 0 %}
+                <form method="POST" action="{{ url_for('mark_all_notifications_read') }}">
+                    <button class="button secondary" type="submit">Mark all as read</button>
+                </form>
+                {% endif %}
+                <a class="button" href="{{ url_for('dashboard') }}">Back to Dashboard</a>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                {% for message in messages %}
+                    <p class="muted">{{ message }}</p>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% if notifications %}
+            {% for item in notifications %}
+            <section class="notification {% if not item.is_read %}unread{% endif %}">
+                <h3>{{ item.title }}</h3>
+                <p class="message">{{ item.message }}</p>
+                <div class="meta">
+                    <div>
+                        <span class="tag">{{ item.category }}</span>
+                        {% if item.created_at %}
+                            {{ item.created_at.strftime("%d-%m-%Y %I:%M %p") }}
+                        {% endif %}
+                        · {% if item.is_read %}Read{% else %}Unread{% endif %}
+                    </div>
+                    {% if not item.is_read %}
+                    <form method="POST" action="{{ url_for('mark_notification_read', notification_id=item.id) }}">
+                        <button class="button" type="submit">Mark as read</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </section>
+            {% endfor %}
+        {% else %}
+            <div class="empty">
+                <h3>No notifications yet</h3>
+                <p>Inspection and maintenance alerts will appear here.</p>
+            </div>
+        {% endif %}
+    </main>
+</body>
+</html>

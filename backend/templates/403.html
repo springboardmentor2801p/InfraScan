@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan | Access Denied</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-page">
+    <main class="auth-container" style="max-width: 520px;">
+        <section class="auth-brand">
+            <div class="brand-icon">403</div>
+            <h1>Access Denied</h1>
+            <p>Role-Based Access Control (RBAC)</p>
+        </section>
+
+        <section class="auth-card">
+            <div class="auth-heading">
+                <h2>Unauthorized Access</h2>
+                <p>You do not have permission to access this resource.</p>
+            </div>
+
+            <div class="auth-messages">
+                <p>
+                    Your account role (<strong>{{ get_role_label(current_user.role) }}</strong>) is not authorized for this page.
+                    {% if required_roles %}
+                        Required role: <strong>{{ required_roles|join(', ') }}</strong>.
+                    {% endif %}
+                </p>
+            </div>
+
+            <a href="{{ dashboard_url }}" class="auth-button" style="display:block;text-align:center;text-decoration:none;">
+                Return to Your Dashboard
+            </a>
+        </section>
+    </main>
+</body>
+</html>

@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+*.backup
+*.before_*
+*.bak
+*.db
+*.db-journal
+instance/
+uploads/
+processed_images/
+repair_photos/

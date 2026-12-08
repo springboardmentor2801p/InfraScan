@@ -1,0 +1,20 @@
+Model,Dataset,Metric,Value,Unit
+YOLO11n,RDD2022,Test Images,273,images
+YOLO11n,RDD2022,Precision,30.56,%
+YOLO11n,RDD2022,Recall,27.68,%
+YOLO11n,RDD2022,mAP50,20.97,%
+YOLO11n,RDD2022,mAP50-95,8.66,%
+U-Net,Crack500,Test Images,1124,images
+U-Net,Crack500,Dice,68.5,%
+U-Net,Crack500,IoU,52.09,%
+U-Net,Crack500,Precision,58.9,%
+U-Net,Crack500,Recall,81.83,%
+U-Net,Crack500,Accuracy,95.79,%
+U-Net,Crack500,Macro Dice,63.98,%
+U-Net,Crack500,Macro IoU,49.22,%
+ResNet18,RDD2022,Test Crops,8724,crops
+ResNet18,RDD2022,Accuracy,83.16,%
+ResNet18,RDD2022,Macro Precision,81.73,%
+ResNet18,RDD2022,Macro Recall,84.41,%
+ResNet18,RDD2022,Macro F1,82.53,%
+ResNet18,RDD2022,Test Loss,0.4399,loss

@@ -1,0 +1,1856 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>InfraScan | Image Upload</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+</head>
+
+<body class="upload-page">
+
+<main class="upload-container">
+
+    <!-- PAGE HEADER -->
+    <header class="upload-header">
+
+        <div>
+            <span class="upload-eyebrow">INFRASCAN WORKSPACE</span>
+
+            <h1>Infrastructure Image Upload</h1>
+
+            <p>
+                Upload bridge, road, or concrete surface images
+                for quality assessment and AI damage detection.
+            </p>
+        </div>
+
+        <a class="back-dashboard"
+           href="{{ url_for('dashboard') }}">
+            ← Back to Dashboard
+        </a>
+
+    </header>
+
+
+    <!-- FLASH MESSAGES -->
+    {% with messages = get_flashed_messages() %}
+
+        {% if messages %}
+
+            <div class="upload-messages">
+
+                {% for message in messages %}
+                    <p>{{ message }}</p>
+                {% endfor %}
+
+            </div>
+
+        {% endif %}
+
+    {% endwith %}
+
+
+    <!-- IMAGE UPLOAD FORM -->
+    <section class="upload-card">
+
+        <div class="upload-card-heading">
+
+            <div class="upload-icon">↑</div>
+
+            <div>
+                <h2>Upload an Image</h2>
+                <p>Select an infrastructure image from your device.</p>
+            </div>
+
+        </div>
+
+
+        <form method="POST"
+              enctype="multipart/form-data"
+              class="upload-form">
+
+            {% if active_assignment %}
+            <input type="hidden" name="assignment_id" value="{{ active_assignment.id }}">
+            <div class="upload-messages" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af;">
+                <p><strong>Assigned Inspection Task #{{ active_assignment.id }}:</strong> {{ active_assignment.infrastructure_type }} {% if active_assignment.location_name %}({{ active_assignment.location_name }}){% endif %} — {{ active_assignment.instructions or 'Complete field scan and submit report.' }}</p>
+            </div>
+            {% endif %}
+
+
+            <!-- IMAGE SELECTION -->
+            <label for="image" class="upload-dropzone">
+
+                <span class="upload-cloud">↑</span>
+
+                <strong>Choose an image to upload</strong>
+
+                <span>PNG, JPG, JPEG or WEBP · Maximum 5 MB</span>
+
+                <input type="file"
+                       id="image"
+                       name="image"
+                       accept=".png,.jpg,.jpeg,.webp"
+                       required>
+
+            </label>
+
+
+            <!-- INFRASTRUCTURE INSPECTION DETAILS -->
+            <div class="calibration-inputs">
+
+                <h3>Infrastructure Inspection Details</h3>
+
+                <p>
+                    Register the structure type, asset record, inspection observations,
+                    and optional Civil Engineer assignment for review.
+                </p>
+
+                <div class="form-group">
+                    <label for="asset_id">Registered Infrastructure Asset (Optional)</label>
+                    <select id="asset_id" name="asset_id">
+                        <option value="">-- Select Registered Asset (Optional) --</option>
+                        {% for a in assets %}
+                            <option value="{{ a.id }}" {% if active_assignment and active_assignment.asset_id == a.id %}selected{% endif %}>#{{ a.id }} - {{ a.asset_name }} ({{ a.asset_type }}, {{ a.location }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="infrastructure_type">Infrastructure Type</label>
+                    <select id="infrastructure_type" name="infrastructure_type" required>
+                        {% for kind in infrastructure_types %}
+                            <option value="{{ kind }}" {% if active_assignment and active_assignment.infrastructure_type == kind %}selected{% endif %}>{{ kind }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="location_name">Site / Location Name (Optional)</label>
+                    <input type="text"
+                           id="location_name"
+                           name="location_name"
+                           maxlength="200"
+                           value="{{ active_assignment.location_name if active_assignment else '' }}"
+                           placeholder="e.g. NH-16 Bridge Pier 4, Northbound Lane">
+                </div>
+
+                <div class="form-group">
+                    <label for="assigned_engineer_id">Assign Reviewing Civil Engineer (Optional)</label>
+                    <select id="assigned_engineer_id" name="assigned_engineer_id">
+                        <option value="">-- Open Review Queue (All Civil Engineers) --</option>
+                        {% for eng in engineers %}
+                            <option value="{{ eng.id }}">{{ eng.display_name() }} (@{{ eng.username }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="inspector_notes">Inspection Observations</label>
+                    <textarea id="inspector_notes"
+                              name="inspector_notes"
+                              rows="3"
+                              placeholder="Record surface condition, weather, visual observations, or field notes..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="submit_mode">Submission Action</label>
+                    <select id="submit_mode" name="submit_mode">
+                        <option value="submit" selected>Analyze &amp; Submit for Civil Engineer Review</option>
+                        <option value="draft">Analyze &amp; Save as Draft</option>
+                    </select>
+                </div>
+
+            </div>
+
+
+            <!-- TASK 4: CRACK MEASUREMENT CALIBRATION -->
+            <div class="calibration-inputs">
+
+                <h3>Crack Measurement Calibration (Optional)</h3>
+
+                <p>
+                    Enter both values only when a known measurement
+                    reference is visible in the image.
+                    Leave both empty for pixel-only results.
+                </p>
+
+
+                <div class="form-group">
+
+                    <label for="reference_mm">
+                        Known Reference Distance (mm)
+                    </label>
+
+                    <input type="number"
+                           id="reference_mm"
+                           name="reference_mm"
+                           min="0.001"
+                           step="any"
+                           placeholder="Example: 100">
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="reference_pixels">
+                        Reference Distance in Pixels
+                    </label>
+
+                    <input type="number"
+                           id="reference_pixels"
+                           name="reference_pixels"
+                           min="0.001"
+                           step="any"
+                           placeholder="Example: 50">
+
+                </div>
+
+
+                <p class="calibration-help">
+
+                    Important: measure the reference in pixels on
+                    the same-size image/mask coordinate system used
+                    by the geometry calculation.
+
+                </p>
+
+            </div>
+
+
+
+            <!-- TASK 6: GPS COORDINATES AND LOCATION PICKER -->
+            <div class="calibration-inputs">
+
+                <h3>Infrastructure Location (GPS)</h3>
+
+                <p>
+                    GPS coordinates will be extracted automatically
+                    from image metadata when available.
+                    If GPS metadata is missing, select a reference
+                    location on the map or enter coordinates manually.
+                </p>
+
+
+                <!-- LATITUDE -->
+                <div class="form-group">
+
+                    <label for="latitude">
+                        Latitude (optional)
+                    </label>
+
+                    <input type="number"
+                           step="any"
+                           min="-90"
+                           max="90"
+                           name="latitude"
+                           id="latitude"
+                           placeholder="Select location on map">
+
+                </div>
+
+
+                <!-- LONGITUDE -->
+                <div class="form-group">
+
+                    <label for="longitude">
+                        Longitude (optional)
+                    </label>
+
+                    <input type="number"
+                           step="any"
+                           min="-180"
+                           max="180"
+                           name="longitude"
+                           id="longitude"
+                           placeholder="Select location on map">
+
+                </div>
+
+
+                <p class="calibration-help">
+
+                    Click on the map below to automatically fill
+                    latitude and longitude. You can also enter
+                    coordinates manually.
+
+                </p>
+
+
+                <!-- LOCATION PICKER MAP -->
+                <h3>Select Reference Location on Map</h3>
+
+                <div id="locationPickerMap"
+                     style="height: 350px;
+                            width: 100%;
+                            border-radius: 10px;
+                            z-index: 1;">
+                </div>
+
+
+                <p id="locationPickerMessage"
+                   class="calibration-help">
+
+                    Click anywhere on the map to select a location.
+
+                </p>
+
+
+                <p class="calibration-help">
+
+                    Note: RDD2022 dataset images generally do not
+                    contain image-specific GPS metadata.
+                    A manually selected location is a reference
+                    location, not a verified image capture location.
+
+                </p>
+
+            </div>
+
+
+
+            <!-- SUBMIT BUTTON -->
+            <button type="submit" class="upload-submit">
+                Upload Image
+            </button>
+            <div id="loadingMessage" style="display: none; margin-top: 15px; color: #2563eb; font-weight: bold;">
+    ⏳ Processing your image... Please wait.
+</div>
+
+<div id="uploadError" style="display: none; margin-top: 10px; color: red;">
+    Please select an image before uploading.
+</div>
+
+
+        </form>
+
+    </section>
+
+
+
+    {% if uploaded_image %}
+
+    <section class="result-section">
+
+        {% if inspection %}
+        <div class="quality-card" style="margin-bottom:24px;">
+            <div class="quality-status-row">
+                <h3>Inspection #{{ inspection.id }} Saved ({{ inspection.infrastructure_type or 'Road' }})</h3>
+                <span class="quality-status status-good">{{ inspection.workflow_status }}</span>
+            </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;">
+                <a class="back-dashboard" href="{{ url_for('inspection_detail', inspection_id=inspection.id) }}">Open Full Inspection Report &amp; Workflow →</a>
+                <a class="back-dashboard" href="{{ url_for('download_inspection_report', inspection_id=inspection.id) }}">Download PDF Report</a>
+                <a class="back-dashboard" href="{{ url_for('inspection_history') }}">View Inspection History</a>
+            </div>
+        </div>
+        {% endif %}
+
+
+        <!-- ORIGINAL IMAGE -->
+        <div class="section-heading">
+
+            <h2>Uploaded Image</h2>
+
+            <p>Your original infrastructure image.</p>
+
+        </div>
+
+
+        <div class="result-card">
+
+            <img class="uploaded-preview"
+                 src="{{ url_for('uploaded_file', filename=uploaded_image) }}"
+                 alt="Uploaded infrastructure">
+
+        </div>
+
+
+
+        <!-- IMAGE QUALITY ASSESSMENT -->
+        {% if quality_result %}
+
+        <div class="section-heading quality-heading">
+
+            <h2>Image Quality Assessment</h2>
+
+            <p>Image quality analysis results.</p>
+
+        </div>
+
+
+        <div class="quality-card">
+
+            <div class="quality-status-row">
+
+                <h3>Quality Status</h3>
+
+                <span class="quality-status
+                    {% if quality_result.status == 'Good' %}
+                        status-good
+                    {% elif quality_result.status == 'Warning' %}
+                        status-warning
+                    {% else %}
+                        status-poor
+                    {% endif %}">
+
+                    {{ quality_result.status }}
+
+                </span>
+
+            </div>
+
+
+            {% if quality_result.width is defined %}
+
+            <div class="quality-metrics">
+
+                <div class="metric-card">
+                    <span>Resolution</span>
+
+                    <strong>
+                        {{ quality_result.width }} ×
+                        {{ quality_result.height }}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Blur Score</span>
+
+                    <strong>{{ quality_result.blur_score }}</strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Brightness</span>
+
+                    <strong>{{ quality_result.brightness }}</strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Contrast</span>
+
+                    <strong>{{ quality_result.contrast }}</strong>
+                </div>
+
+            </div>
+
+            {% endif %}
+
+
+            {% if quality_result.issues %}
+
+            <div class="quality-issues">
+
+                <h3>Detected Quality Issues</h3>
+
+                <ul>
+
+                    {% for issue in quality_result.issues %}
+                        <li>{{ issue }}</li>
+                    {% endfor %}
+
+                </ul>
+
+            </div>
+
+            {% endif %}
+
+
+            {% if quality_result.error %}
+
+                <p class="quality-error">
+                    {{ quality_result.error }}
+                </p>
+
+            {% endif %}
+
+        </div>
+
+        {% endif %}
+
+
+
+        <!-- IMAGE PREPROCESSING -->
+        {% if preprocessing_result %}
+
+        <div class="section-heading quality-heading">
+
+            <h2>Image Preprocessing Results</h2>
+
+            <p>
+                Image resizing and pixel normalization results.
+            </p>
+
+        </div>
+
+
+        <div class="quality-card preprocessing-card">
+
+            <div class="quality-status-row">
+
+                <h3>Preprocessing Status</h3>
+
+                <span class="quality-status
+                    {% if preprocessing_result.status == 'Success' %}
+                        status-good
+                    {% else %}
+                        status-poor
+                    {% endif %}">
+
+                    {{ preprocessing_result.status }}
+
+                </span>
+
+            </div>
+
+
+            {% if preprocessing_result.status == 'Success' %}
+
+            <div class="quality-metrics">
+
+                <div class="metric-card">
+                    <span>Processed Resolution</span>
+                    <strong>224 × 224</strong>
+                </div>
+
+                <div class="metric-card">
+                    <span>Image Format</span>
+                    <strong>PNG</strong>
+                </div>
+
+                <div class="metric-card">
+                    <span>Array Shape</span>
+                    <strong>224 × 224 × 3</strong>
+                </div>
+
+                <div class="metric-card">
+                    <span>Normalization</span>
+                    <strong>0.0 – 1.0</strong>
+                </div>
+
+            </div>
+
+
+            {% if preprocessing_result.processed_image %}
+
+            <div class="preprocessed-preview">
+
+                <h3>Processed Image Preview</h3>
+
+                <img class="uploaded-preview"
+                     src="{{ url_for('processed_file', filename=preprocessing_result.processed_image) }}"
+                     alt="Preprocessed infrastructure image">
+
+            </div>
+
+            {% endif %}
+
+
+            <div class="quality-issues">
+
+                <h3>Generated Files</h3>
+
+                <ul>
+
+                    <li>
+                        Processed image:
+                        {{ preprocessing_result.processed_image }}
+                    </li>
+
+                    <li>
+                        Normalized array:
+                        {{ preprocessing_result.normalized_array }}
+                    </li>
+
+                </ul>
+
+            </div>
+
+
+            {% else %}
+
+            <p class="quality-error">
+
+                Preprocessing failed:
+                {{ preprocessing_result.error }}
+
+            </p>
+
+            {% endif %}
+
+        </div>
+
+        {% endif %}
+
+
+
+        <!-- YOLO DAMAGE DETECTION -->
+        {% if detection_result %}
+
+        <div class="section-heading quality-heading">
+
+            <h2>AI-Powered Road Damage Detection</h2>
+
+            <p>
+                YOLO11n model analysis of infrastructure damage.
+            </p>
+
+        </div>
+
+
+        <div class="quality-card detection-card">
+
+            <div class="quality-status-row">
+
+                <h3>Detection Status</h3>
+
+                <span class="quality-status
+                    {% if detection_result.status == 'Success' %}
+                        status-good
+                    {% else %}
+                        status-poor
+                    {% endif %}">
+
+                    {{ detection_result.status }}
+
+                </span>
+
+            </div>
+
+
+            {% if detection_result.status == 'Success' %}
+
+            <div class="quality-metrics">
+
+                <div class="metric-card">
+                    <span>Model</span>
+                    <strong>YOLO11n</strong>
+                </div>
+
+                <div class="metric-card">
+                    <span>Damage Categories</span>
+                    <strong>4</strong>
+                </div>
+
+                <div class="metric-card">
+                    <span>Total Detections</span>
+                    <strong>{{ detection_result.detection_count }}</strong>
+                </div>
+
+            </div>
+
+
+            {% if detection_result.detection_count > 0 %}
+
+
+                {% if detection_result.annotated_image %}
+
+                <div class="preprocessed-preview">
+
+                    <h3>Detected Damage Visualization</h3>
+
+                    <img class="uploaded-preview"
+                         src="{{ url_for('processed_file', filename=detection_result.annotated_image) }}"
+                         alt="YOLO road damage detection">
+
+                </div>
+
+                {% endif %}
+
+
+                <div class="quality-issues">
+
+                    <h3>Detection Details</h3>
+
+                    <table class="detection-table">
+
+                        <thead>
+
+                            <tr>
+                                <th>Damage Category</th>
+                                <th>Confidence</th>
+                                <th>Bounding Box</th>
+                            </tr>
+
+                        </thead>
+
+
+                        <tbody>
+
+                            {% for item in detection_result.detections %}
+
+                            <tr>
+
+                                <td>{{ item.class_name }}</td>
+
+                                <td>{{ item.confidence }}%</td>
+
+                                <td>
+                                    ({{ item.bbox.x1 }},
+                                    {{ item.bbox.y1 }},
+                                    {{ item.bbox.x2 }},
+                                    {{ item.bbox.y2 }})
+                                </td>
+
+                            </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+
+            {% else %}
+
+            <div class="quality-issues">
+
+                <h3>No Damage Detected</h3>
+
+                <p>
+                    The model did not identify any road damage above
+                    the configured confidence threshold. This does not
+                    guarantee that the image is damage-free.
+                </p>
+
+            </div>
+
+            {% endif %}
+
+
+            {% else %}
+
+            <p class="quality-error">
+                YOLO detection failed:
+                {{ detection_result.error }}
+            </p>
+
+            {% endif %}
+
+        </div>
+
+        {% endif %}
+
+
+
+        <!-- RESNET18 CLASSIFICATION -->
+        {% if detection_result %}
+
+        <div class="section-heading quality-heading">
+
+            <h2>AI-Powered Crack Type Classification</h2>
+
+            <p>
+                ResNet18 classifies the damage regions detected
+                by YOLO11n into four damage categories.
+            </p>
+
+        </div>
+
+
+        <div class="quality-card detection-card">
+
+            <div class="quality-status-row">
+
+                <h3>Classification Status</h3>
+
+                <span class="quality-status
+                    {% if detection_result.classification_status == 'Success' %}
+                        status-good
+                    {% else %}
+                        status-poor
+                    {% endif %}">
+
+                    {{ detection_result.classification_status or 'Pending' }}
+
+                </span>
+
+            </div>
+
+
+            <div class="quality-metrics">
+
+                <div class="metric-card">
+                    <span>Classification Model</span>
+                    <strong>ResNet18</strong>
+                </div>
+
+                <div class="metric-card">
+                    <span>Damage Categories</span>
+                    <strong>4</strong>
+                </div>
+
+                <div class="metric-card">
+                    <span>Regions Classified</span>
+
+                    <strong>
+                        {{ detection_result.classification_results|length }}
+                    </strong>
+                </div>
+
+            </div>
+
+
+            {% if detection_result.classification_results %}
+
+            <div class="quality-issues">
+
+                <h3>Crack Type Classification Results</h3>
+
+                <table class="detection-table">
+
+                    <thead>
+
+                        <tr>
+                            <th>Detection</th>
+                            <th>YOLO Category</th>
+                            <th>ResNet18 Prediction</th>
+                            <th>Classification Confidence</th>
+                            <th>Match Status</th>
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody>
+
+                        {% for item in detection_result.classification_results %}
+
+                        <tr>
+
+                            <td>{{ item.detection_index }}</td>
+
+                            <td>
+                                {{ item.yolo_class_name or 'N/A' }}
+                            </td>
+
+                            <td>
+
+                                {% if item.status == 'Success' %}
+                                    {{ item.predicted_class_name }}
+                                {% else %}
+                                    Classification Failed
+                                {% endif %}
+
+                            </td>
+
+                            <td>
+
+                                {% if item.classification_confidence is not none %}
+                                    {{ item.classification_confidence }}%
+                                {% else %}
+                                    N/A
+                                {% endif %}
+
+                            </td>
+
+                            <td>
+
+                                {% if item.status != 'Success' %}
+                                    Failed
+                                {% elif item.classes_match %}
+                                    Match
+                                {% else %}
+                                    Mismatch
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+
+                        {% if item.error %}
+
+                        <tr>
+                            <td colspan="5">{{ item.error }}</td>
+                        </tr>
+
+                        {% endif %}
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+
+            {% elif detection_result.detection_count == 0 %}
+
+            <div class="quality-issues">
+
+                <h3>No Regions Available for Classification</h3>
+
+                <p>
+                    YOLO11n did not detect any damage regions above
+                    its configured confidence threshold. Therefore,
+                    ResNet18 has no detected regions to classify.
+                </p>
+
+            </div>
+
+
+            {% else %}
+
+            <div class="quality-issues">
+
+                <h3>Classification Results Unavailable</h3>
+
+                <p>
+                    Damage regions were detected, but classification
+                    results are not available.
+                </p>
+
+            </div>
+
+            {% endif %}
+
+
+            {% if detection_result.classification_error %}
+
+            <p class="quality-error">
+
+                ResNet18 classification error:
+                {{ detection_result.classification_error }}
+
+            </p>
+
+            {% endif %}
+
+        </div>
+
+        {% endif %}
+
+
+
+        <!-- UNET SEGMENTATION -->
+        {% if segmentation_result %}
+
+        <div class="section-heading quality-heading">
+
+            <h2>AI-Powered Crack Segmentation</h2>
+
+            <p>
+                U-Net model identifies crack pixels and generates
+                a predicted segmentation mask.
+            </p>
+
+        </div>
+
+
+        <div class="quality-card detection-card">
+
+            <div class="quality-status-row">
+
+                <h3>Segmentation Status</h3>
+
+                <span class="quality-status
+                    {% if segmentation_result.status == 'Success' %}
+                        status-good
+                    {% else %}
+                        status-poor
+                    {% endif %}">
+
+                    {{ segmentation_result.status }}
+
+                </span>
+
+            </div>
+
+
+            {% if segmentation_result.status == 'Success' %}
+
+            <div class="quality-metrics">
+
+                <div class="metric-card">
+                    <span>Model</span>
+                    <strong>U-Net</strong>
+                </div>
+
+                <div class="metric-card">
+                    <span>Predicted Crack Pixels</span>
+
+                    <strong>
+                        {{ "{:,}".format(segmentation_result.crack_pixels) }}
+                    </strong>
+                </div>
+
+                <div class="metric-card">
+                    <span>Total Image Pixels</span>
+
+                    <strong>
+                        {{ "{:,}".format(segmentation_result.total_pixels) }}
+                    </strong>
+                </div>
+
+                <div class="metric-card">
+                    <span>Predicted Mask Coverage</span>
+
+                    <strong>
+                        {{ segmentation_result.crack_percentage }}%
+                    </strong>
+                </div>
+
+            </div>
+
+
+            {% if segmentation_result.mask_image %}
+
+            <div class="preprocessed-preview">
+
+                <h3>Predicted Crack Segmentation Mask</h3>
+
+                <img class="uploaded-preview"
+                     src="{{ url_for('processed_file', filename=segmentation_result.mask_image) }}"
+                     alt="U-Net predicted binary crack segmentation mask">
+
+            </div>
+
+            {% endif %}
+
+
+            {% else %}
+
+            <p class="quality-error">
+
+                U-Net segmentation failed:
+                {{ segmentation_result.error }}
+
+            </p>
+
+            {% endif %}
+
+        </div>
+
+        {% endif %}
+
+
+
+        <!-- TASK 5: EXPLAINABLE AI -->
+        {% if explainability_result %}
+
+        <section class="quality-card detection-card">
+
+            <div class="section-heading quality-heading">
+
+                <h2>Explainable AI Visualizations</h2>
+
+                <p>
+                    Visual explanations of the predictions made
+                    by the AI models.
+                </p>
+
+            </div>
+
+
+            {% if explainability_result.overlay_image %}
+
+            <div class="preprocessed-preview">
+
+                <h3>U-Net Crack Overlay</h3>
+
+                <p>
+                    Red regions highlight the crack pixels predicted
+                    by U-Net on the original image.
+                </p>
+
+                <img class="uploaded-preview"
+                     src="{{ url_for('processed_file', filename=explainability_result.overlay_image) }}"
+                     alt="U-Net crack segmentation overlay">
+
+            </div>
+
+            {% endif %}
+
+
+            {% if explainability_result.overlay_error %}
+
+            <p class="quality-error">
+
+                Overlay generation failed:
+                {{ explainability_result.overlay_error }}
+
+            </p>
+
+            {% endif %}
+
+
+            <h3>ResNet18 Grad-CAM Visualizations</h3>
+
+            <p>
+                Highlighted regions indicate image areas that
+                contributed to the predicted crack classification.
+            </p>
+
+
+            {% if explainability_result.gradcam_results %}
+
+                {% for item in explainability_result.gradcam_results %}
+
+                <div class="preprocessed-preview">
+
+                    <h4>Detection {{ item.detection_index }}</h4>
+
+
+                    {% if item.status == 'Success' %}
+
+                    <p>
+                        Predicted Class:
+                        <strong>{{ item.predicted_class }}</strong>
+                    </p>
+
+                    <img class="uploaded-preview"
+                         src="{{ url_for('processed_file', filename=item.image) }}"
+                         alt="ResNet18 Grad-CAM heatmap">
+
+
+                    {% else %}
+
+                    <p class="quality-error">
+                        Grad-CAM generation failed:
+                        {{ item.error }}
+                    </p>
+
+                    {% endif %}
+
+                </div>
+
+                {% endfor %}
+
+
+            {% else %}
+
+            <p>
+                {{ explainability_result.gradcam_message or
+                   'No Grad-CAM visualizations are available.' }}
+            </p>
+
+            {% endif %}
+
+
+            <!-- Captum Explainability -->
+            <h3>Captum Explainability Visualizations</h3>
+
+            <p>
+                Integrated Gradients and Saliency highlight
+                the image regions that influence the ResNet18
+                crack classification.
+            </p>
+
+            {% if explainability_result.captum_results %}
+
+                {% for item in explainability_result.captum_results %}
+
+                <div class="preprocessed-preview">
+
+                    <h4>Detection {{ item.detection_index }}</h4>
+
+                    <p>
+                        Predicted Class:
+                        <strong>{{ item.predicted_class or 'Unavailable' }}</strong>
+                    </p>
+
+                    {% if item.methods %}
+
+                        <h4>Integrated Gradients</h4>
+
+                        {% if item.methods.integrated_gradients.status == 'Success' %}
+
+                        <img class="uploaded-preview"
+                             src="{{ url_for('processed_file', filename=item.methods.integrated_gradients.image) }}"
+                             alt="Integrated Gradients heatmap">
+
+                        {% else %}
+
+                        <p class="quality-error">
+                            Integrated Gradients failed:
+                            {{ item.methods.integrated_gradients.error }}
+                        </p>
+
+                        {% endif %}
+
+
+                        <h4>Saliency Map</h4>
+
+                        {% if item.methods.saliency.status == 'Success' %}
+
+                        <img class="uploaded-preview"
+                             src="{{ url_for('processed_file', filename=item.methods.saliency.image) }}"
+                             alt="Saliency heatmap">
+
+                        {% else %}
+
+                        <p class="quality-error">
+                            Saliency generation failed:
+                            {{ item.methods.saliency.error }}
+                        </p>
+
+                        {% endif %}
+
+                    {% else %}
+
+                    <p class="quality-error">
+                        Captum generation failed:
+                        {{ item.error }}
+                    </p>
+
+                    {% endif %}
+
+                </div>
+
+                {% endfor %}
+
+            {% else %}
+
+            <p>No Captum explanations are available.</p>
+
+            {% endif %}
+
+
+
+            {% if explainability_result.error %}
+
+            <p class="quality-error">
+
+                Explainability error:
+                {{ explainability_result.error }}
+
+            </p>
+
+            {% endif %}
+
+        </section>
+
+        {% endif %}
+
+
+
+        <!-- TASK 4: CRACK GEOMETRY -->
+        {% if geometry_result %}
+
+        <div class="section-heading quality-heading">
+
+            <h2>Crack Geometry Analysis</h2>
+
+            <p>
+                Geometric measurements extracted from the
+                U-Net predicted crack mask.
+            </p>
+
+        </div>
+
+
+        <div class="quality-card detection-card">
+
+            <div class="quality-status-row">
+
+                <h3>Geometry Extraction Status</h3>
+
+                <span class="quality-status
+                    {% if geometry_result.status == 'Success' %}
+                        status-good
+                    {% else %}
+                        status-poor
+                    {% endif %}">
+
+                    {{ geometry_result.status }}
+
+                </span>
+
+            </div>
+
+
+            {% if geometry_result.status == 'Success' %}
+
+            <h3>Pixel-Based Measurements</h3>
+
+
+            <div class="quality-metrics">
+
+                <div class="metric-card">
+                    <span>Crack Area</span>
+
+                    <strong>
+                        {% if geometry_result.area_pixels is not none %}
+                            {{ "{:,}".format(geometry_result.area_pixels) }} px²
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Crack Perimeter</span>
+
+                    <strong>
+                        {% if geometry_result.perimeter_pixels is not none %}
+                            {{ "%.2f"|format(geometry_result.perimeter_pixels) }} px
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Estimated Crack Length</span>
+
+                    <strong>
+                        {% if geometry_result.length_pixels is not none %}
+                            {{ "%.2f"|format(geometry_result.length_pixels) }} px
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Average Crack Width</span>
+
+                    <strong>
+                        {% if geometry_result.average_width_pixels is not none %}
+                            {{ "%.2f"|format(geometry_result.average_width_pixels) }} px
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Maximum Crack Width</span>
+
+                    <strong>
+                        {% if geometry_result.maximum_width_pixels is not none %}
+                            {{ "%.2f"|format(geometry_result.maximum_width_pixels) }} px
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Crack Orientation</span>
+
+                    <strong>
+                        {% if geometry_result.orientation_degrees is not none %}
+                            {{ "%.2f"|format(geometry_result.orientation_degrees) }}°
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Connected Components</span>
+
+                    <strong>
+                        {{ geometry_result.connected_components }}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Crack Coverage</span>
+
+                    <strong>
+                        {{ "%.2f"|format(geometry_result.coverage_percent) }}%
+                    </strong>
+                </div>
+
+            </div>
+
+
+
+            <div class="section-heading quality-heading">
+
+                <h3>Calibrated Crack Measurements</h3>
+
+                <p>
+                    Real-world measurements are shown only when
+                    both valid calibration values are supplied.
+                </p>
+
+            </div>
+
+
+            <div class="quality-metrics">
+
+                <div class="metric-card">
+                    <span>Calibration Status</span>
+
+                    <strong>
+                        {{ geometry_result.calibration_status or 'Not Calibrated' }}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Calibration Scale</span>
+
+                    <strong>
+                        {% if geometry_result.scale_mm_per_pixel is not none %}
+                            {{ "%.6f"|format(geometry_result.scale_mm_per_pixel) }} mm/pixel
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Crack Length</span>
+
+                    <strong>
+                        {% if geometry_result.length_mm is not none %}
+                            {{ "%.2f"|format(geometry_result.length_mm) }} mm
+                        {% else %}
+                            Not Available
+                        {% endif %}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Average Crack Width</span>
+
+                    <strong>
+                        {% if geometry_result.average_width_mm is not none %}
+                            {{ "%.2f"|format(geometry_result.average_width_mm) }} mm
+                        {% else %}
+                            Not Available
+                        {% endif %}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Maximum Crack Width</span>
+
+                    <strong>
+                        {% if geometry_result.maximum_width_mm is not none %}
+                            {{ "%.2f"|format(geometry_result.maximum_width_mm) }} mm
+                        {% else %}
+                            Not Available
+                        {% endif %}
+                    </strong>
+                </div>
+
+            </div>
+
+
+            {% if geometry_result.calibration_status == 'Calibrated' %}
+
+            <div class="quality-issues">
+
+                <h3>Calibration Applied</h3>
+
+                <p>
+                    Scale = known reference distance (mm) ÷
+                    reference distance (pixels).
+                </p>
+
+                <p>
+                    Physical crack measurements are estimated by
+                    multiplying pixel measurements by the calibration scale.
+                </p>
+
+            </div>
+
+
+            {% else %}
+
+            <div class="quality-issues">
+
+                <h3>Calibration Not Applied</h3>
+
+                <p>
+                    Only pixel-based measurements are available.
+                    Enter both reference values to estimate
+                    measurements in millimetres.
+                </p>
+
+            </div>
+
+            {% endif %}
+
+
+            {% else %}
+
+            <p class="quality-error">
+
+                Geometry extraction could not be completed:
+                {{ geometry_result.error or 'Unknown error' }}
+
+            </p>
+
+            {% endif %}
+
+        </div>
+
+        {% endif %}
+
+
+
+        <!-- DAMAGE SEVERITY ASSESSMENT -->
+        {% if severity_result %}
+
+        <div class="section-heading quality-heading">
+
+            <h2>Damage Severity Assessment</h2>
+
+            <p>
+                Preliminary image-level severity estimate based
+                on predicted segmentation coverage.
+            </p>
+
+        </div>
+
+
+        <div class="quality-card detection-card severity-card">
+
+            <div class="quality-status-row">
+
+                <h3>Assessment Result</h3>
+
+                <span class="quality-status
+                    {% if severity_result.severity == 'Low' or severity_result.severity == 'No Damage Detected' %}
+                        status-good
+                    {% elif severity_result.severity == 'Moderate' %}
+                        status-warning
+                    {% elif severity_result.severity == 'High' or severity_result.severity == 'Critical' %}
+                        status-poor
+                    {% else %}
+                        status-warning
+                    {% endif %}">
+
+                    {{ severity_result.severity or 'Not Assessed' }}
+
+                </span>
+
+            </div>
+
+
+            <div class="quality-metrics">
+
+                <div class="metric-card">
+                    <span>Assessment Status</span>
+
+                    <strong>
+                        {{ severity_result.status or 'Pending' }}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Segmentation Coverage</span>
+
+                    <strong>
+                        {% if severity_result.coverage_percent is not none %}
+                            {{ "%.4f"|format(severity_result.coverage_percent) }}%
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>YOLO Detections</span>
+
+                    <strong>
+                        {{ severity_result.detection_count or 0 }}
+                    </strong>
+                </div>
+
+
+                <div class="metric-card">
+                    <span>Assessment Basis</span>
+
+                    <strong>
+                        {{ severity_result.basis or 'Unavailable' }}
+                    </strong>
+                </div>
+
+            </div>
+
+
+            {% if severity_result.explanation %}
+
+            <div class="quality-issues">
+
+                <h3>Assessment Explanation</h3>
+
+                <p>{{ severity_result.explanation }}</p>
+
+            </div>
+
+            {% endif %}
+
+
+            {% if severity_result.limitations %}
+
+            <p class="quality-error">
+                {{ severity_result.limitations }}
+            </p>
+
+            {% endif %}
+
+        </div>
+
+        {% endif %}
+
+    </section>
+
+    {% endif %}
+
+</main>
+
+
+
+<!-- LEAFLET JAVASCRIPT -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    // Check Leaflet library
+    if (typeof L === "undefined") {
+        console.error("Leaflet library failed to load.");
+        return;
+    }
+
+
+    // =========================================
+    // TASK 6: LOCATION PICKER MAP
+    // =========================================
+
+    const pickerElement =
+        document.getElementById("locationPickerMap");
+
+    if (!pickerElement) {
+        return;
+    }
+
+
+    const latitudeInput =
+        document.getElementById("latitude");
+
+    const longitudeInput =
+        document.getElementById("longitude");
+
+    const pickerMessage =
+        document.getElementById("locationPickerMessage");
+
+
+    // Initial map centered on India
+    const pickerMap = L.map("locationPickerMap").setView(
+        [20.5937, 78.9629],
+        5
+    );
+
+
+    L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            maxZoom: 19,
+            attribution: "&copy; OpenStreetMap contributors"
+        }
+    ).addTo(pickerMap);
+
+
+    let selectedMarker = null;
+
+
+    // Update marker and coordinate fields
+    function updateSelectedLocation(latitude, longitude) {
+
+        latitudeInput.value = latitude.toFixed(6);
+
+        longitudeInput.value = longitude.toFixed(6);
+
+
+        if (selectedMarker) {
+
+            selectedMarker.setLatLng([
+                latitude,
+                longitude
+            ]);
+
+        } else {
+
+            selectedMarker = L.marker([
+                latitude,
+                longitude
+            ]).addTo(pickerMap);
+
+        }
+
+
+        selectedMarker.bindPopup(
+            "<strong>Selected Reference Location</strong><br>" +
+            "Latitude: " + latitude.toFixed(6) +
+            "<br>Longitude: " + longitude.toFixed(6)
+        ).openPopup();
+
+
+        if (pickerMessage) {
+
+            pickerMessage.textContent =
+                "Selected coordinates: " +
+                latitude.toFixed(6) + ", " +
+                longitude.toFixed(6);
+
+        }
+
+    }
+
+
+    // Click on map to select location
+    pickerMap.on("click", function (event) {
+
+        updateSelectedLocation(
+            event.latlng.lat,
+            event.latlng.lng
+        );
+
+    });
+
+
+    // Manually entered coordinates update the marker
+    function updateFromInputs() {
+
+        if (
+            latitudeInput.value.trim() === "" ||
+            longitudeInput.value.trim() === ""
+        ) {
+            return;
+        }
+
+
+        const latitude = Number(latitudeInput.value);
+
+        const longitude = Number(longitudeInput.value);
+
+
+        if (
+            !Number.isFinite(latitude) ||
+            !Number.isFinite(longitude) ||
+            latitude < -90 ||
+            latitude > 90 ||
+            longitude < -180 ||
+            longitude > 180
+        ) {
+
+            if (pickerMessage) {
+                pickerMessage.textContent =
+                    "Please enter valid latitude and longitude.";
+            }
+
+            return;
+
+        }
+
+
+        updateSelectedLocation(latitude, longitude);
+
+        pickerMap.setView(
+            [latitude, longitude],
+            13
+        );
+
+    }
+
+
+    latitudeInput.addEventListener(
+        "change",
+        updateFromInputs
+    );
+
+    longitudeInput.addEventListener(
+        "change",
+        updateFromInputs
+    );
+
+
+    // Restore previously entered coordinates on page load
+    if (
+        latitudeInput.value.trim() !== "" &&
+        longitudeInput.value.trim() !== ""
+    ) {
+        updateFromInputs();
+    }
+
+
+    // Fix Leaflet map rendering
+    setTimeout(function () {
+        pickerMap.invalidateSize();
+    }, 300);
+
+});
+
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const form = document.querySelector(".upload-form");
+    const imageInput = document.getElementById("image");
+    const submitButton = document.querySelector(".upload-submit");
+
+    const loadingMessage = document.getElementById("loadingMessage");
+    const uploadError = document.getElementById("uploadError");
+
+    if (form) {
+        // Custom validation handle cheyyadaniki
+        form.setAttribute("novalidate", "novalidate");
+
+        form.addEventListener("submit", function (event) {
+
+            if (!imageInput.files || imageInput.files.length === 0) {
+                event.preventDefault();
+
+                uploadError.style.display = "block";
+                loadingMessage.style.display = "none";
+
+                return;
+            }
+
+            uploadError.style.display = "none";
+            loadingMessage.style.display = "block";
+
+            submitButton.disabled = true;
+            submitButton.textContent = "Processing...";
+        });
+
+        imageInput.addEventListener("change", function () {
+            if (imageInput.files.length > 0) {
+                uploadError.style.display = "none";
+            }
+        });
+    }
+});
+</script>
+</body>
+</html>

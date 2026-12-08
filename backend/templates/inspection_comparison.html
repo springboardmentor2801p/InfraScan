@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visual Inspection Comparison - InfraScan</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            background: #f4f7fb;
+            font-family: Arial, sans-serif;
+            margin: 0;
+        }
+
+        .main-container {
+            max-width: 1200px;
+            margin: 35px auto;
+            padding: 20px;
+        }
+
+        .panel {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+        }
+
+        h2, h3 { color: #1e3a5f; }
+
+        .selection-grid, .inspection-grid, .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            margin-bottom: 18px;
+        }
+
+        button, .nav-button {
+            display: inline-block;
+            padding: 11px 18px;
+            border: none;
+            border-radius: 6px;
+            background: #1e3a5f;
+            color: white;
+            text-decoration: none;
+            cursor: pointer;
+            margin: 5px 5px 5px 0;
+        }
+
+        button:hover, .nav-button:hover { background: #31577f; }
+
+        .inspection-card {
+            border: 1px solid #e0e5ec;
+            border-radius: 10px;
+            padding: 18px;
+            min-width: 0;
+        }
+
+        .inspection-image {
+            width: 100%;
+            height: 260px;
+            object-fit: contain;
+            background: #edf1f5;
+            border-radius: 8px;
+            margin: 12px 0;
+            cursor: zoom-in;
+            transition: transform 0.2s ease;
+        }
+
+        .inspection-image:hover { transform: scale(1.02); }
+
+        .metric {
+            font-size: 25px;
+            font-weight: bold;
+            color: #1e3a5f;
+            margin: 8px 0 16px;
+        }
+
+        .result-value {
+            font-size: 23px;
+            font-weight: bold;
+        }
+
+        .trend {
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 20px;
+            font-weight: bold;
+            margin-top: 15px;
+        }
+
+        .increased { background: #fde8e7; color: #b42318; }
+        .decreased { background: #e5f5e9; color: #16733c; }
+        .unchanged { background: #e8eef7; color: #245080; }
+
+        .note {
+            color: #626d7a;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            min-height: 280px;
+        }
+
+        .image-modal {
+            display: none;
+            position: fixed;
+            z-index: 9999;
+            padding: 30px;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            justify-content: center;
+            align-items: center;
+            cursor: zoom-out;
+        }
+
+        .image-modal img {
+            max-width: 90%;
+            max-height: 90%;
+            object-fit: contain;
+            border-radius: 10px;
+            cursor: default;
+        }
+
+        .image-modal .close-modal {
+            position: absolute;
+            top: 20px;
+            right: 35px;
+            color: white;
+            font-size: 40px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        @media (max-width: 700px) {
+            .selection-grid, .inspection-grid, .chart-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .main-container { padding: 12px; }
+            .inspection-image { height: 210px; }
+            .panel { padding: 16px; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="main-container">
+    <h2>Visual Historical Inspection Comparison</h2>
+    <p>Analyze road damage changes using previous inspection records.</p>
+
+    {% if inspections|length >= 2 %}
+        <div class="panel">
+            <h3>Select Inspections</h3>
+
+            <form method="GET" action="{{ url_for('inspection_comparison') }}">
+                <div class="selection-grid">
+                    <div>
+                        <label for="older_id">Older Inspection</label>
+                        <select id="older_id" name="older_id" required>
+                            {% for item in inspections %}
+                                <option value="{{ item.id }}"
+                                    {% if older_inspection and item.id == older_inspection.id %}selected{% endif %}>
+                                    Inspection #{{ item.id }} -
+                                    {{ item.inspected_at.strftime('%d-%m-%Y %I:%M %p') if item.inspected_at else 'Date unavailable' }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="newer_id">Newer Inspection</label>
+                        <select id="newer_id" name="newer_id" required>
+                            {% for item in inspections %}
+                                <option value="{{ item.id }}"
+                                    {% if newer_inspection and item.id == newer_inspection.id %}selected{% endif %}>
+                                    Inspection #{{ item.id }} -
+                                    {{ item.inspected_at.strftime('%d-%m-%Y %I:%M %p') if item.inspected_at else 'Date unavailable' }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <button type="submit">Compare Inspections</button>
+            </form>
+        </div>
+
+        {% if older_inspection and newer_inspection %}
+            {% set old_damage = older_inspection.detection_count or 0 %}
+            {% set new_damage = newer_inspection.detection_count or 0 %}
+            {% set old_coverage = older_inspection.coverage_percent or 0 %}
+            {% set new_coverage = newer_inspection.coverage_percent or 0 %}
+
+            <div class="panel">
+                <h3>Side-by-Side Image Comparison</h3>
+                <div class="inspection-grid">
+                    <div class="inspection-card">
+                        <h3>Older Inspection #{{ older_inspection.id }}</h3>
+                        <p>{{ older_inspection.inspected_at.strftime('%d-%m-%Y %I:%M %p') if older_inspection.inspected_at else 'Date unavailable' }}</p>
+
+                        <img class="inspection-image"
+                             src="{{ url_for('uploaded_file', filename=older_inspection.filename) }}"
+                             alt="Older inspection image"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                        <p class="note" style="display:none;">Original image could not be loaded.</p>
+
+                        <p>Damage Count</p>
+                        <div class="metric">{{ old_damage }}</div>
+                        <p>Severity: <strong>{{ older_inspection.severity or 'N/A' }}</strong></p>
+                        <p>Coverage: <strong>{{ "%.4f"|format(old_coverage) }}%</strong></p>
+                    </div>
+
+                    <div class="inspection-card">
+                        <h3>Newer Inspection #{{ newer_inspection.id }}</h3>
+                        <p>{{ newer_inspection.inspected_at.strftime('%d-%m-%Y %I:%M %p') if newer_inspection.inspected_at else 'Date unavailable' }}</p>
+
+                        <img class="inspection-image"
+                             src="{{ url_for('uploaded_file', filename=newer_inspection.filename) }}"
+                             alt="Newer inspection image"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                        <p class="note" style="display:none;">Original image could not be loaded.</p>
+
+                        <p>Damage Count</p>
+                        <div class="metric">{{ new_damage }}</div>
+                        <p>Severity: <strong>{{ newer_inspection.severity or 'N/A' }}</strong></p>
+                        <p>Coverage: <strong>{{ "%.4f"|format(new_coverage) }}%</strong></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>Interactive Damage Count Comparison</h3>
+                <div class="chart-container">
+                    <canvas id="damageChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>Interactive Damage Coverage Comparison</h3>
+                <div class="chart-container">
+                    <canvas id="coverageChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>Comparison Summary</h3>
+                <p>
+                    Damage Count Change:
+                    <span class="result-value">{{ "%+d"|format(damage_count_change or 0) }}</span>
+                </p>
+                <p>
+                    Coverage Change:
+                    <span class="result-value">
+                        {{ "%+.4f"|format(coverage_change or 0) }} percentage points
+                    </span>
+                </p>
+                <p>Severity Change: <strong>{{ severity_change or 'N/A' }}</strong></p>
+
+                {% if trend == "Increased Damage" %}
+                    <div class="trend increased">{{ trend }}</div>
+                {% elif trend == "Decreased Damage" %}
+                    <div class="trend decreased">{{ trend }}</div>
+                {% else %}
+                    <div class="trend unchanged">{{ trend or 'No comparison available' }}</div>
+                {% endif %}
+
+                <p class="note">
+                    This trend is based on model-detected damage coverage. It does not
+                    independently confirm physical road deterioration. For reliable
+                    comparisons, use images from the same road location and similar
+                    camera angles and scales.
+                </p>
+            </div>
+        {% endif %}
+
+    {% else %}
+        <div class="panel">
+            <h3>Not Enough Inspection Data</h3>
+            <p>At least two inspection records are required for comparison.</p>
+        </div>
+    {% endif %}
+
+    <a href="{{ url_for('inspection_history') }}" class="nav-button">Back to Inspection History</a>
+    <a href="{{ url_for('dashboard') }}" class="nav-button">Dashboard</a>
+</div>
+
+{% if older_inspection and newer_inspection %}
+<script>
+    const olderDamage = {{ (older_inspection.detection_count or 0)|tojson }};
+    const newerDamage = {{ (newer_inspection.detection_count or 0)|tojson }};
+    const olderCoverage = {{ (older_inspection.coverage_percent or 0)|tojson }};
+    const newerCoverage = {{ (newer_inspection.coverage_percent or 0)|tojson }};
+
+    const olderLabel = {{ ("Inspection #" ~ older_inspection.id)|tojson }};
+    const newerLabel = {{ ("Inspection #" ~ newer_inspection.id)|tojson }};
+
+    if (typeof Chart !== "undefined") {
+        new Chart(document.getElementById("damageChart"), {
+            type: "bar",
+            data: {
+                labels: [olderLabel, newerLabel],
+                datasets: [{
+                    label: "Detected Damage Count",
+                    data: [olderDamage, newerDamage],
+                    backgroundColor: ["#4c83bd", "#e59b35"],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { enabled: true }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0 },
+                        title: {
+                            display: true,
+                            text: "Number of detected damages"
+                        }
+                    }
+                }
+            }
+        });
+
+        new Chart(document.getElementById("coverageChart"), {
+            type: "bar",
+            data: {
+                labels: [olderLabel, newerLabel],
+                datasets: [{
+                    label: "Damage Coverage (%)",
+                    data: [olderCoverage, newerCoverage],
+                    backgroundColor: ["#4c83bd", "#e59b35"],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.parsed.y.toFixed(4) + "%";
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        title: {
+                            display: true,
+                            text: "Damage Coverage (%)"
+                        }
+                    }
+                }
+            }
+        });
+    } else {
+        document.querySelectorAll(".chart-container").forEach(function(container) {
+            container.innerHTML = "<p>Charts could not load. Check your internet connection and reload.</p>";
+        });
+    }
+</script>
+{% endif %}
+
+<div id="imageModal" class="image-modal" aria-hidden="true">
+    <span class="close-modal" id="closeModal" aria-label="Close image">&times;</span>
+    <img id="zoomedImage" src="" alt="Enlarged inspection image">
+</div>
+
+<script>
+    const modal = document.getElementById("imageModal");
+    const zoomedImage = document.getElementById("zoomedImage");
+    const closeModal = document.getElementById("closeModal");
+
+    document.querySelectorAll(".inspection-image").forEach(function(image) {
+        image.addEventListener("click", function() {
+            if (this.style.display === "none") return;
+            modal.style.display = "flex";
+            modal.setAttribute("aria-hidden", "false");
+            zoomedImage.src = this.src;
+        });
+    });
+
+    function hideImageModal() {
+        modal.style.display = "none";
+        modal.setAttribute("aria-hidden", "true");
+        zoomedImage.src = "";
+    }
+
+    closeModal.addEventListener("click", hideImageModal);
+
+    modal.addEventListener("click", function(event) {
+        if (event.target === modal) hideImageModal();
+    });
+
+    document.addEventListener("keydown", function(event) {
+        if (event.key === "Escape") hideImageModal();
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+Aspect,YOLO11n,U-Net
+Model,YOLO11n,U-Net
+Task,Object Detection,Semantic Segmentation
+Dataset,RDD2022,Crack500
+Test Images,273,1124
+Output,Bounding boxes and defect classes,Pixel-level binary crack masks
+Classes,4 categories,Crack and background
+Precision,30.56%,58.90%
+Recall,27.68%,81.83%
+Primary Metric,mAP@50: 20.97%,Dice: 68.50%
+Additional Metric,mAP@50-95: 8.66%,IoU: 52.09%
+Main Advantage,Identifies and localizes different road damage categories,Provides detailed crack shape and pixel-level regions
+Limitation,Experimental detection performance needs improvement,May produce extra crack pixels and false positives
+Application,Road damage identification and localization,Crack visualization and geometry extraction

@@ -1,0 +1,98 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: infrascan-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-infrascan}
+      POSTGRES_USER: ${POSTGRES_USER:-infrascan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-infrascan_pass}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-infrascan} -d ${POSTGRES_DB:-infrascan}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - infrascan-net
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: infrascan-backend
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${BACKEND_PORT:-5000}:5000"
+    environment:
+      INFRASCAN_SECRET_KEY: ${INFRASCAN_SECRET_KEY:-change-this-secret-key}
+      INFRASCAN_DATABASE_URI: ${INFRASCAN_DATABASE_URI:-postgresql+psycopg2://infrascan:infrascan_pass@db:5432/infrascan}
+      INFRASCAN_DAMAGE_LOCATIONS_FILE: ${INFRASCAN_DAMAGE_LOCATIONS_FILE:-/app/backend/data/damage_locations.json}
+      MPLCONFIGDIR: /tmp/matplotlib
+      YOLO_CONFIG_DIR: /tmp/Ultralytics
+    volumes:
+      - infrascan_uploads:/app/backend/uploads
+      - infrascan_processed:/app/backend/processed_images
+      - infrascan_repair_photos:/app/backend/repair_photos
+      - infrascan_instance:/app/backend/instance
+      - infrascan_data:/app/backend/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - infrascan-net
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: infrascan-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - infrascan-net
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  postgres_data:
+  infrascan_uploads:
+  infrascan_processed:
+  infrascan_repair_photos:
+  infrascan_instance:
+  infrascan_data:
+
+networks:
+  infrascan-net:
+    driver: bridge

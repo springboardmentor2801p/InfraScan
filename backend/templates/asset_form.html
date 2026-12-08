@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan | Asset Form</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body class="asset-form-page">
+
+    <main class="asset-form-container">
+
+        <header class="asset-form-header">
+            <span class="assets-eyebrow">INFRASCAN WORKSPACE</span>
+
+            <h1>
+                {{ "Edit Asset" if asset else "Add Infrastructure Asset" }}
+            </h1>
+
+            <p>Enter infrastructure details to maintain your asset records.</p>
+        </header>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="assets-messages">
+                    {% for message in messages %}
+                        <p>{{ message }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <section class="asset-form-card">
+
+            <form method="POST" class="asset-form">
+
+                <div class="asset-input-group">
+                    <label for="asset_name">Asset Name *</label>
+                    <input
+                        type="text"
+                        id="asset_name"
+                        name="asset_name"
+                        required
+                        maxlength="120"
+                        placeholder="Enter asset name"
+                        value="{{ asset.asset_name if asset else '' }}">
+                </div>
+
+                <div class="asset-input-group">
+                    <label for="asset_type">Asset Type *</label>
+
+                    <select id="asset_type" name="asset_type" required>
+                        {% for kind in infrastructure_types %}
+                            <option value="{{ kind }}"
+                                {% if asset and asset.asset_type == kind %}selected{% endif %}>
+                                {{ kind }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="asset-input-group">
+                    <label for="location">Location *</label>
+                    <input
+                        type="text"
+                        id="location"
+                        name="location"
+                        required
+                        maxlength="200"
+                        placeholder="Enter asset location"
+                        value="{{ asset.location if asset else '' }}">
+                </div>
+
+                <div class="asset-input-group">
+                    <label for="condition">Condition</label>
+
+                    <select id="condition" name="condition" required>
+                        {% for status in asset_conditions %}
+                            <option value="{{ status }}"
+                                {% if asset and asset.condition == status %}selected{% endif %}>
+                                {{ status }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="asset-input-group">
+                    <label for="construction_year">Construction Year</label>
+                    <input
+                        type="number"
+                        id="construction_year"
+                        name="construction_year"
+                        min="1800"
+                        max="2100"
+                        placeholder="e.g. 2012"
+                        value="{{ asset.construction_year if asset and asset.construction_year else '' }}">
+                </div>
+
+                <div class="asset-input-group">
+                    <label for="material_type">Material Type</label>
+                    <input
+                        type="text"
+                        id="material_type"
+                        name="material_type"
+                        maxlength="80"
+                        placeholder="e.g. Reinforced Concrete, Asphalt, Steel"
+                        value="{{ asset.material_type if asset else '' }}">
+                </div>
+
+                <div class="asset-input-group">
+                    <label for="department">Responsible Department</label>
+                    <input
+                        type="text"
+                        id="department"
+                        name="department"
+                        maxlength="120"
+                        placeholder="e.g. Municipal Bridges Division"
+                        value="{{ asset.department if asset else '' }}">
+                </div>
+
+                <div class="asset-input-group">
+                    <label for="inspection_frequency">Inspection Frequency</label>
+                    <select id="inspection_frequency" name="inspection_frequency">
+                        {% for freq in ["Monthly", "Quarterly", "Semi-Annual", "Annual"] %}
+                            <option value="{{ freq }}"
+                                {% if asset and asset.inspection_frequency == freq %}selected{% endif %}>
+                                {{ freq }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="asset-input-group">
+                    <label for="description">Description</label>
+                    <textarea
+                        id="description"
+                        name="description"
+                        rows="5"
+                        placeholder="Enter asset description...">{{ asset.description if asset else '' }}</textarea>
+                </div>
+
+                <div class="asset-form-actions">
+                    <button type="submit" class="save-asset-button">
+                        Save Asset
+                    </button>
+
+                    <a href="{{ url_for('assets') }}"
+                       class="cancel-asset-button">
+                        Cancel
+                    </a>
+                </div>
+
+            </form>
+
+        </section>
+
+        <footer class="assets-footer">
+            InfraScan | AI-Powered Infrastructure Assessment
+        </footer>
+
+    </main>
+
+</body>
+</html>

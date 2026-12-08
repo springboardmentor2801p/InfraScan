@@ -1,0 +1,596 @@
+========== ADMIN TEMPLATE ==========
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan | Manage Users</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body class="admin-page">
+
+    <main class="admin-container">
+
+        <header class="admin-header">
+            <div>
+                <span class="assets-eyebrow">INFRASCAN ADMINISTRATION</span>
+                <h1>Manage Users</h1>
+                <p>View registered users and their account roles.</p>
+            </div>
+
+            <a href="{{ url_for('dashboard') }}"
+               class="assets-back-button">
+                ← Back to Dashboard
+            </a>
+        </header>
+
+        <section class="admin-summary">
+            <div class="admin-summary-icon">♙</div>
+            <div>
+                <span>Total Registered Users</span>
+                <strong>{{ users|length }}</strong>
+            </div>
+        </section>
+
+        <section class="admin-table-card">
+
+            <div class="admin-table-heading">
+                <div>
+                    <h2>User Accounts</h2>
+                    <p>Registered InfraScan accounts and access roles.</p>
+                </div>
+            </div>
+
+            <div class="admin-table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>User ID</th>
+                            <th>Username</th>
+                            <th>Account Role</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for user in users %}
+                            <tr>
+                                <td>#{{ user.id }}</td>
+
+                                <td class="admin-username">
+                                    <span class="user-avatar">
+                                        {{ user.username[:1]|upper }}
+                                    </span>
+                                    {{ user.username }}
+                                </td>
+
+                                <td>
+                                    <span class="user-role
+                                        {% if user.role == 'admin' %}
+                                            admin-role
+                                        {% else %}
+                                            regular-role
+                                        {% endif %}">
+                                        {{ user.role|capitalize }}
+                                    </span>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="3" class="admin-empty">
+                                    No registered users found.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <footer class="assets-footer">
+            InfraScan | AI-Powered Infrastructure Assessment
+        </footer>
+
+    </main>
+
+</body>
+</html>
+
+========== APP IMPORTS AND USER MODEL ==========
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    flash,
+    send_from_directory,
+    jsonify
+)
+
+from flask_login import (
+    LoginManager,
+    UserMixin,
+    login_user,
+    logout_user,
+    login_required,
+    current_user
+)
+
+from flask_sqlalchemy import SQLAlchemy
+
+from werkzeug.security import (
+    generate_password_hash,
+    check_password_hash
+)
+
+from werkzeug.utils import secure_filename
+from flask import request
+from functools import wraps
+from flask import send_file
+from datetime import datetime
+import io
+
+import os
+import uuid
+import math
+import json
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import inch
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+    Image
+)
+# --------------------------------------------------
+# PROJECT MODULE IMPORTS
+# --------------------------------------------------
+
+from model_training.damage_severity import assess_damage_severity
+
+from quality_assessment.image_quality import assess_image_quality
+
+from preprocessing.preprocess import preprocess_image
+
+from model_training.yolo_detector import detect_cracks
+
+from model_training.crack_type_classifier import (
+    classify_damage_regions
+)
+
+from model_training.unet_segmenter import segment_cracks
+
+from geometry_extraction.crack_geometry import (
+    extract_crack_geometry
+)
+
+from model_training.explainable_ai import (
+    generate_explainability
+)
+
+from infrastructure_mapping import (
+    resolve_coordinates,
+    save_damage_location,
+    load_damage_locations
+)
+
+
+# --------------------------------------------------
+# FLASK APPLICATION CONFIGURATION
+# --------------------------------------------------
+
+app = Flask(__name__)
+
+app.config["SECRET_KEY"] = os.environ.get(
+    "INFRASCAN_SECRET_KEY",
+    "dev-only-change-this-secret"
+)
+
+BASE_DIR = os.path.dirname(
+    os.path.abspath(__file__)
+)
+
+INSTANCE_DIR = os.path.join(
+    BASE_DIR,
+    "instance"
+)
+
+os.makedirs(
+    INSTANCE_DIR,
+    exist_ok=True
+)
+
+app.config["SQLALCHEMY_DATABASE_URI"] = (
+    "sqlite:///" + os.path.join(
+        INSTANCE_DIR,
+        "infrascan.db"
+    )
+)
+
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+
+# --------------------------------------------------
+# UPLOAD CONFIGURATION
+# --------------------------------------------------
+
+UPLOAD_FOLDER = os.path.join(
+    BASE_DIR,
+    "uploads"
+)
+
+os.makedirs(
+    UPLOAD_FOLDER,
+    exist_ok=True
+)
+
+app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+
+ALLOWED_EXTENSIONS = {
+    "png",
+    "jpg",
+    "jpeg",
+    "webp"
+}
+
+
+# --------------------------------------------------
+# DATABASE AND LOGIN CONFIGURATION
+# --------------------------------------------------
+
+db = SQLAlchemy(app)
+
+login_manager = LoginManager(app)
+
+login_manager.login_view = "login"
+
+
+# --------------------------------------------------
+# DATABASE MODELS
+# --------------------------------------------------
+
+class User(UserMixin, db.Model):
+
+    id = db.Column(
+        db.Integer,
+        primary_key=True
+    )
+
+    username = db.Column(
+        db.String(80),
+        unique=True,
+        nullable=False
+    )
+
+    password_hash = db.Column(
+        db.String(256),
+        nullable=False
+    )
+
+    role = db.Column(
+        db.String(20),
+        nullable=False,
+        default="user"
+    )
+
+
+class InfrastructureAsset(db.Model):
+
+    id = db.Column(
+        db.Integer,
+        primary_key=True
+    )
+
+    asset_name = db.Column(
+        db.String(120),
+        nullable=False
+    )
+
+    asset_type = db.Column(
+        db.String(50),
+        nullable=False
+    )
+
+    location = db.Column(
+        db.String(200),
+        nullable=False
+    )
+
+    condition = db.Column(
+        db.String(20),
+        nullable=False,
+        default="Good"
+    )
+
+    description = db.Column(
+        db.Text,
+        default=""
+    )
+
+    created_by = db.Column(
+
+========== ADMIN ROUTES ==========
+    )
+
+
+# --------------------------------------------------
+# LOGIN MANAGER
+# --------------------------------------------------
+
+@login_manager.user_loader
+def load_user(user_id):
+
+    return db.session.get(
+        User,
+        int(user_id)
+    )
+
+
+# --------------------------------------------------
+# ADMIN ACCESS DECORATOR
+# --------------------------------------------------
+
+def admin_required(view):
+
+    @wraps(view)
+    @login_required
+    def wrapped(*args, **kwargs):
+
+        if current_user.role != "admin":
+
+            flash("Admin access required.")
+
+            return redirect(
+                url_for("dashboard")
+            )
+
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+# --------------------------------------------------
+# CALIBRATION VALIDATION
+# --------------------------------------------------
+
+def read_calibration_values():
+    """
+    Read optional calibration values.
+
+    Returns:
+        known_distance_mm,
+        reference_distance_pixels
+    """
+
+    reference_mm_text = request.form.get(
+        "reference_mm",
+        ""
+    ).strip()
+
+    reference_pixels_text = request.form.get(
+        "reference_pixels",
+        ""
+    ).strip()
+
+    if bool(reference_mm_text) != bool(reference_pixels_text):
+
+        raise ValueError(
+            "Enter both calibration values, "
+            "or leave both fields empty."
+        )
+
+    if not reference_mm_text:
+
+        return None, None
+
+    try:
+
+        reference_mm = float(reference_mm_text)
+
+        reference_pixels = float(
+            reference_pixels_text
+        )
+
+    except (TypeError, ValueError):
+
+        raise ValueError(
+            "Calibration values must be valid numbers."
+        )
+
+    if (
+        not math.isfinite(reference_mm)
+        or not math.isfinite(reference_pixels)
+        or reference_mm <= 0
+        or reference_pixels <= 0
+    ):
+
+        raise ValueError(
+            "Calibration values must be positive finite numbers."
+        )
+
+    return reference_mm, reference_pixels
+
+
+# --------------------------------------------------
+# HOME
+# --------------------------------------------------
+
+@app.route("/")
+def home():
+
+    if current_user.is_authenticated:
+
+        return redirect(
+            url_for("dashboard")
+        )
+
+    return redirect(
+        url_for("login")
+    )
+
+
+# --------------------------------------------------
+# REGISTER
+# --------------------------------------------------
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+
+    if request.method == "POST":
+
+        username = request.form.get(
+            "username",
+            ""
+        ).strip()
+
+        password = request.form.get(
+            "password",
+            ""
+        )
+
+        if len(username) < 3 or len(password) < 8:
+
+            flash(
+                "Username must have 3+ characters "
+                "and password 8+."
+            )
+
+            return render_template("register.html")
+
+        if User.query.filter_by(
+            username=username
+        ).first():
+
+            flash(
+                "Username already exists."
+            )
+
+            return render_template("register.html")
+
+        user = User(
+            username=username,
+            password_hash=generate_password_hash(password),
+            role="user"
+        )
+
+        db.session.add(user)
+
+        db.session.commit()
+
+        flash(
+            "Registration successful. Please log in."
+        )
+
+        return redirect(
+            url_for("login")
+        )
+
+    return render_template("register.html")
+
+
+# --------------------------------------------------
+# LOGIN
+# --------------------------------------------------
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+
+    if request.method == "POST":
+
+        username = request.form.get(
+            "username",
+            ""
+        ).strip()
+
+        password = request.form.get(
+            "password",
+            ""
+        )
+
+        user = User.query.filter_by(
+            username=username
+        ).first()
+
+        if user and check_password_hash(
+            user.password_hash,
+            password
+        ):
+
+            login_user(user)
+
+            return redirect(
+                url_for("dashboard")
+            )
+
+        flash(
+            "Invalid username or password."
+        )
+
+    return render_template("login.html")
+
+
+# --------------------------------------------------
+# DASHBOARD
+# --------------------------------------------------
+
+@app.route("/dashboard")
+@login_required
+def dashboard():
+
+    return render_template(
+        "dashboard.html"
+    )
+
+
+# --------------------------------------------------
+# ADMIN
+# --------------------------------------------------
+
+@app.route("/admin")
+@admin_required
+def admin():
+
+    users = User.query.order_by(
+        User.username
+    ).all()
+
+    return render_template(
+        "admin.html",
+        users=users
+    )
+
+
+# --------------------------------------------------
+# INFRASTRUCTURE ASSETS
+# --------------------------------------------------
+
+@app.route("/assets")
+@login_required
+def assets():
+
+    all_assets = InfrastructureAsset.query.order_by(
+        InfrastructureAsset.id.desc()
+    ).all()
+
+    return render_template(
+        "assets.html",
+        assets=all_assets
+    )
+
+
+@app.route("/assets/add", methods=["GET", "POST"])
+@admin_required
+
+========== AUDIT / ACTIVITY MODELS ==========

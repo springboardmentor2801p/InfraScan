@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan | My Profile</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="asset-form-page">
+    <main class="asset-form-container">
+        <header class="assets-header">
+            <div>
+                <span class="assets-eyebrow">ACCOUNT SETTINGS</span>
+                <h1>User Profile &amp; Security</h1>
+                <p>Manage your profile information and password.</p>
+            </div>
+            <a href="{{ role_dashboard_url }}" class="assets-back-button">← Back to Dashboard</a>
+        </header>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="assets-messages">
+                    {% for message in messages %}
+                        <p>{{ message }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <section class="asset-form-card" style="margin-bottom: 24px;">
+            <h2 style="margin-top:0;">Profile Details</h2>
+            <form method="POST" class="asset-form">
+                <input type="hidden" name="action" value="profile">
+                <div class="asset-input-group">
+                    <label>Username</label>
+                    <input type="text" value="{{ current_user.username }}" disabled>
+                </div>
+                <div class="asset-input-group">
+                    <label>Assigned Role</label>
+                    <input type="text" value="{{ get_role_label(current_user.role) }}" disabled>
+                </div>
+                <div class="asset-input-group">
+                    <label for="full_name">Full Name</label>
+                    <input type="text" id="full_name" name="full_name" value="{{ current_user.full_name or '' }}" placeholder="Enter your full name">
+                </div>
+                <div class="asset-input-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" name="email" value="{{ current_user.email or '' }}" placeholder="Enter your email">
+                </div>
+                <div class="asset-form-actions">
+                    <button type="submit" class="save-asset-button">Save Profile</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="asset-form-card">
+            <h2 style="margin-top:0;">Change Password</h2>
+            <form method="POST" class="asset-form">
+                <input type="hidden" name="action" value="password">
+                <div class="asset-input-group">
+                    <label for="current_password">Current Password</label>
+                    <input type="password" id="current_password" name="current_password" required>
+                </div>
+                <div class="asset-input-group">
+                    <label for="new_password">New Password (8+ characters)</label>
+                    <input type="password" id="new_password" name="new_password" minlength="8" required>
+                </div>
+                <div class="asset-input-group">
+                    <label for="confirm_password">Confirm New Password</label>
+                    <input type="password" id="confirm_password" name="confirm_password" minlength="8" required>
+                </div>
+                <div class="asset-form-actions">
+                    <button type="submit" class="save-asset-button">Update Password</button>
+                    <a href="{{ role_dashboard_url }}" class="cancel-asset-button">Back to Dashboard</a>
+                </div>
+            </form>
+        </section>
+    </main>
+</body>
+</html>

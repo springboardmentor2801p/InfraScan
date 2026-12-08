@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan | Inspection #{{ inspection.id }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body class="upload-page">
+<main class="upload-container">
+
+    <header class="upload-header">
+        <div>
+            <span class="upload-eyebrow">INSPECTION REPORT &amp; WORKFLOW</span>
+            <h1>Inspection #{{ inspection.id }} · {{ inspection.infrastructure_type or 'Road' }}</h1>
+            <p>
+                Status: <strong>{{ inspection.workflow_status }}</strong>
+                · Severity: <strong>{{ inspection.severity or 'Not Assessed' }}</strong>
+                · Inspector: <strong>{{ inspection.inspector.display_name() if inspection.inspector else 'Inspector' }}</strong>
+            </p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <a class="back-dashboard" href="{{ url_for('download_inspection_report', inspection_id=inspection.id) }}">Download PDF</a>
+            <a class="back-dashboard" href="{{ url_for('download_inspection_report_csv', inspection_id=inspection.id) }}">CSV</a>
+            <a class="back-dashboard" href="{{ url_for('download_inspection_report_excel', inspection_id=inspection.id) }}">Excel</a>
+            <a class="back-dashboard" href="{{ url_for('api_list_inspections') if false else url_for('inspection_result_api', inspection_id=inspection.id) }}" target="_blank">JSON</a>
+            <a class="back-dashboard" href="{{ role_dashboard_url }}">← Back to Dashboard</a>
+        </div>
+    </header>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            <div class="upload-messages">
+                {% for message in messages %}
+                    <p>{{ message }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <!-- SUMMARY METRICS -->
+    <section class="quality-card" style="margin-bottom:24px;">
+        <div class="quality-status-row">
+            <h3>Inspection Summary &amp; Review Status</h3>
+            <span class="quality-status
+                {% if inspection.workflow_status in ['Validated', 'Completed'] %}status-good
+                {% elif inspection.workflow_status == 'Rejected' %}status-poor
+                {% else %}status-warning{% endif %}">
+                {{ inspection.workflow_status }}
+            </span>
+        </div>
+        <div class="quality-metrics">
+            <div class="metric-card"><span>Infrastructure Asset</span><strong>{{ inspection.asset.asset_name if inspection.asset else (inspection.infrastructure_type or 'Road') }}</strong></div>
+            <div class="metric-card"><span>Location</span><strong>{{ inspection.location_name or (inspection.asset.location if inspection.asset else 'Not specified') }}</strong></div>
+            <div class="metric-card"><span>Inspected At</span><strong>{{ inspection.inspected_at.strftime('%d-%m-%Y %I:%M %p') if inspection.inspected_at else 'N/A' }}</strong></div>
+            <div class="metric-card"><span>AI Detections</span><strong>{{ inspection.detection_count or 0 }}</strong></div>
+            <div class="metric-card"><span>Severity</span><strong>{{ inspection.severity or 'Not Assessed' }}</strong></div>
+            <div class="metric-card"><span>Crack Coverage</span><strong>{{ '%.4f'|format(inspection.coverage_percent or 0) }}%</strong></div>
+            <div class="metric-card"><span>Model Version</span><strong>{{ inspection.model_version or 'v3.0 Multi-Model' }}</strong></div>
+            <div class="metric-card"><span>Reviewed By</span><strong>{{ inspection.reviewed_by.display_name() if inspection.reviewed_by else 'Pending' }}</strong></div>
+        </div>
+    </section>
+
+    {% if quality and quality.get('width') is defined %}
+    <section class="quality-card" style="margin-bottom:24px;">
+        <div class="quality-status-row">
+            <h3>Image Quality Assessment</h3>
+            <span class="quality-status {% if quality.get('status') == 'Good' %}status-good{% elif quality.get('status') == 'Warning' %}status-warning{% else %}status-poor{% endif %}">
+                {{ quality.get('status', 'Unknown') }}
+            </span>
+        </div>
+        <div class="quality-metrics">
+            <div class="metric-card"><span>Resolution</span><strong>{{ quality.width }} × {{ quality.height }}</strong></div>
+            <div class="metric-card"><span>Blur Score</span><strong>{{ quality.blur_score }}</strong></div>
+            <div class="metric-card"><span>Brightness</span><strong>{{ quality.brightness }}</strong></div>
+            <div class="metric-card"><span>Contrast</span><strong>{{ quality.contrast }}</strong></div>
+        </div>
+        {% if quality.get('issues') %}
+        <div class="quality-issues">
+            <h3>Detected Quality Issues</h3>
+            <ul>{% for issue in quality.issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <!-- INSPECTOR OBSERVATIONS & SUBMISSION (Inspector / Admin) -->
+    {% if current_user.role in ['infrastructure_inspector', 'admin'] and (current_user.role == 'admin' or inspection.user_id == current_user.id) %}
+    <section class="upload-card">
+        <div class="upload-card-heading">
+            <div class="upload-icon">✎</div>
+            <div>
+                <h2>Inspector Observations &amp; Submission</h2>
+                <p>Update infrastructure details, field observations, or submit this report for Civil Engineer review.</p>
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('update_inspection_observations', inspection_id=inspection.id) }}" class="upload-form">
+            <div class="form-group">
+                <label for="asset_id">Linked Infrastructure Asset</label>
+                <select id="asset_id" name="asset_id">
+                    <option value="">-- None --</option>
+                    {% for a in assets %}
+                        <option value="{{ a.id }}" {% if inspection.asset_id == a.id %}selected{% endif %}>#{{ a.id }} - {{ a.asset_name }} ({{ a.asset_type }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="infrastructure_type">Infrastructure Type</label>
+                <select id="infrastructure_type" name="infrastructure_type">
+                    {% for kind in infrastructure_types %}
+                        <option value="{{ kind }}" {% if inspection.infrastructure_type == kind %}selected{% endif %}>{{ kind }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="location_name">Location / Site Name</label>
+                <input type="text" id="location_name" name="location_name" value="{{ inspection.location_name or '' }}">
+            </div>
+            <div class="form-group">
+                <label for="assigned_engineer_id">Assign Reviewing Civil Engineer</label>
+                <select id="assigned_engineer_id" name="assigned_engineer_id">
+                    <option value="">-- Open Review Queue --</option>
+                    {% for eng in engineers %}
+                        <option value="{{ eng.id }}" {% if inspection.assigned_engineer_id == eng.id %}selected{% endif %}>{{ eng.display_name() }} (@{{ eng.username }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="inspector_notes">Inspector Observations</label>
+                <textarea id="inspector_notes" name="inspector_notes" rows="3" placeholder="Enter field observations...">{{ inspection.inspector_notes or '' }}</textarea>
+            </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px;">
+                <button type="submit" name="action" value="save" class="upload-submit" style="width:auto;padding:12px 22px;margin-top:0;">Save Observations</button>
+                {% if inspection.workflow_status in ['Draft', 'Rejected'] %}
+                <button type="submit" name="action" value="submit" class="upload-submit" style="width:auto;padding:12px 22px;margin-top:0;background:#0f9f8f;">Submit for Civil Engineer Review</button>
+                {% endif %}
+            </div>
+        </form>
+    </section>
+    {% endif %}
+
+    <!-- CIVIL ENGINEER VALIDATION & RECOMMENDATIONS -->
+    {% if current_user.role in ['civil_engineer', 'admin'] %}
+    <section class="upload-card">
+        <div class="upload-card-heading">
+            <div class="upload-icon">✓</div>
+            <div>
+                <h2>Civil Engineer Technical Review &amp; Validation</h2>
+                <p>Validate or reject AI-detected damage findings and provide structural &amp; repair recommendations.</p>
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('review_inspection', inspection_id=inspection.id) }}" class="upload-form">
+            <div class="form-group">
+                <label for="workflow_status">Assessment Decision *</label>
+                <select id="workflow_status" name="workflow_status" required>
+                    <option value="Under Review" {% if inspection.workflow_status == 'Under Review' %}selected{% endif %}>Under Review</option>
+                    <option value="Validated" {% if inspection.workflow_status == 'Validated' %}selected{% endif %}>Validated / Approved</option>
+                    <option value="Rejected" {% if inspection.workflow_status == 'Rejected' %}selected{% endif %}>Rejected / Return for Re-Inspection</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="severity">Confirmed Severity Level</label>
+                <select id="severity" name="severity">
+                    {% for sev in ['No Damage Detected', 'Low', 'Moderate', 'High', 'Critical'] %}
+                        <option value="{{ sev }}" {% if inspection.severity == sev %}selected{% endif %}>{{ sev }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="priority_level">Recommended Maintenance Priority</label>
+                <select id="priority_level" name="priority_level">
+                    <option value="">-- Select Priority --</option>
+                    {% for p in maintenance_priorities %}
+                        <option value="{{ p }}" {% if inspection.priority_level == p %}selected{% endif %}>{{ p }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="engineer_comments">Technical Comments *</label>
+                <textarea id="engineer_comments" name="engineer_comments" rows="3" placeholder="Technical validation remarks on AI detections and measurements...">{{ inspection.engineer_comments or '' }}</textarea>
+            </div>
+            <div class="form-group">
+                <label for="structural_assessment">Structural Assessment</label>
+                <textarea id="structural_assessment" name="structural_assessment" rows="3" placeholder="Structural safety evaluation and load/integrity notes...">{{ inspection.structural_assessment or '' }}</textarea>
+            </div>
+            <div class="form-group">
+                <label for="repair_recommendation">Repair Recommendations</label>
+                <textarea id="repair_recommendation" name="repair_recommendation" rows="3" placeholder="Recommended repair methodology, materials, and urgency...">{{ inspection.repair_recommendation or '' }}</textarea>
+            </div>
+            <button type="submit" class="upload-submit">Save Engineering Review</button>
+        </form>
+    </section>
+    {% else %}
+    <section class="quality-card" style="margin-bottom:24px;">
+        <h3 style="margin-top:0;">Observations &amp; Engineering Assessment</h3>
+        <p><strong>Inspector Observations:</strong> {{ inspection.inspector_notes or 'None recorded.' }}</p>
+        <p><strong>Engineer Comments:</strong> {{ inspection.engineer_comments or 'Pending Civil Engineer review.' }}</p>
+        <p><strong>Structural Assessment:</strong> {{ inspection.structural_assessment or 'Pending Civil Engineer assessment.' }}</p>
+        <p><strong>Repair Recommendations:</strong> {{ inspection.repair_recommendation or 'Pending Civil Engineer recommendation.' }}</p>
+    </section>
+    {% endif %}
+
+    <!-- LINKED MAINTENANCE TASK -->
+    <section class="quality-card" style="margin-bottom:24px;">
+        <div class="quality-status-row">
+            <h3>Maintenance Work Order Status</h3>
+            {% if maintenance_task %}
+                <span class="quality-status {% if maintenance_task.status == 'Completed' %}status-good{% else %}status-warning{% endif %}">
+                    {{ maintenance_task.status }} ({{ maintenance_task.priority }}) · {{ maintenance_task.approval_status }}
+                </span>
+            {% else %}
+                <span class="quality-status status-warning">No Work Order Created</span>
+            {% endif %}
+        </div>
+        {% if maintenance_task %}
+            <p><strong>Assigned To:</strong> {{ maintenance_task.assigned_to or 'Unassigned' }}</p>
+            <p><strong>Recommendation:</strong> {{ maintenance_task.recommendation }}</p>
+            {% if maintenance_task.materials_used %}<p><strong>Materials:</strong> {{ maintenance_task.materials_used }}</p>{% endif %}
+            {% if maintenance_task.equipment_used %}<p><strong>Equipment:</strong> {{ maintenance_task.equipment_used }}</p>{% endif %}
+            {% if maintenance_task.estimated_cost is not none or maintenance_task.actual_cost is not none %}
+                <p><strong>Cost (Estimated / Actual):</strong> ${{ '%.2f'|format(maintenance_task.estimated_cost or 0) }} / ${{ '%.2f'|format(maintenance_task.actual_cost or 0) }}</p>
+            {% endif %}
+            {% if maintenance_task.repair_details %}<p><strong>Repair Details:</strong> {{ maintenance_task.repair_details }}</p>{% endif %}
+            {% if maintenance_task.notes %}<p><strong>Maintenance Observations:</strong> {{ maintenance_task.notes }}</p>{% endif %}
+            <p><strong>Completion Verified:</strong> {{ 'Yes' if maintenance_task.completion_verified else 'Pending Verification' }}{% if maintenance_task.verification_notes %} ({{ maintenance_task.verification_notes }}){% endif %}</p>
+            {% if repair_photos %}
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;">
+                    {% for photo in repair_photos %}
+                        <img src="{{ url_for('repair_photo_file', filename=photo) }}" alt="Repair photograph" style="max-width:200px;border-radius:8px;border:1px solid #cbd5e1;">
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% if current_user.role in ['maintenance_engineer', 'infrastructure_manager', 'admin'] %}
+                <a href="{{ url_for('maintenance_prioritization') }}" class="back-dashboard">Manage Work Orders →</a>
+            {% endif %}
+        {% elif current_user.role in ['maintenance_engineer', 'infrastructure_manager', 'civil_engineer', 'admin'] %}
+            <a href="{{ url_for('maintenance_prioritization') }}" class="back-dashboard">Create Maintenance Work Order →</a>
+        {% endif %}
+    </section>
+
+    {% if current_user.role in ['infrastructure_manager', 'admin'] %}
+    <section class="upload-card" style="margin-bottom:24px;">
+        <div class="upload-card-heading">
+            <div class="upload-icon">★</div>
+            <div>
+                <h2>Infrastructure Manager Assessment Review</h2>
+                <p>Record management review remarks on the Civil Engineer's assessment.</p>
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('manager_review_inspection', inspection_id=inspection.id) }}" class="upload-form">
+            <div class="form-group">
+                <label for="manager_review_notes">Manager Review Notes</label>
+                <textarea id="manager_review_notes" name="manager_review_notes" rows="2" placeholder="Management oversight notes...">{{ inspection.manager_review_notes or '' }}</textarea>
+            </div>
+            <button type="submit" class="upload-submit" style="width:auto;padding:12px 22px;margin-top:8px;">Save Management Note</button>
+        </form>
+    </section>
+    {% endif %}
+
+    <!-- VISUAL AI OUTPUTS -->
+    <section class="result-section">
+        <div class="section-heading"><h2>Original &amp; AI Analysis Visuals</h2></div>
+        <div class="result-card" style="margin-bottom:20px;">
+            <h3>Original Uploaded Image</h3>
+            <img class="uploaded-preview" src="{{ url_for('uploaded_file', filename=inspection.filename) }}" alt="Original inspection image">
+        </div>
+
+        {% if yolo_annotated %}
+        <div class="result-card" style="margin-bottom:20px;">
+            <h3>YOLO11n Damage Detection Visualization</h3>
+            <img class="uploaded-preview" src="{{ url_for('processed_file', filename=yolo_annotated) }}" alt="YOLO detections">
+        </div>
+        {% endif %}
+
+        {% if detections %}
+        <div class="quality-card" style="margin-bottom:20px;">
+            <h3>Detected Cracks &amp; Damage Categories</h3>
+            <table class="detection-table">
+                <thead><tr><th>#</th><th>Damage Category</th><th>Confidence</th><th>Bounding Box</th></tr></thead>
+                <tbody>
+                    {% for item in detections %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>{{ item.class_name or item.name or 'Unknown' }}</td>
+                        <td>{{ item.confidence }}%</td>
+                        <td>{% if item.bbox %}({{ item.bbox.x1 }}, {{ item.bbox.y1 }}, {{ item.bbox.x2 }}, {{ item.bbox.y2 }}){% else %}N/A{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% if classifications %}
+        <div class="quality-card" style="margin-bottom:20px;">
+            <h3>ResNet18 Crack Type Classification</h3>
+            <table class="detection-table">
+                <thead><tr><th>Region</th><th>YOLO Category</th><th>ResNet18 Prediction</th><th>Confidence</th></tr></thead>
+                <tbody>
+                    {% for item in classifications %}
+                    <tr>
+                        <td>{{ item.detection_index }}</td>
+                        <td>{{ item.yolo_class_name or 'N/A' }}</td>
+                        <td>{{ item.predicted_class_name or 'Failed' }}</td>
+                        <td>{{ item.classification_confidence }}%</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% if segmentation.get('mask_image') or explainability.get('overlay_image') %}
+        <div class="quality-card" style="margin-bottom:20px;">
+            <h3>U-Net Segmentation &amp; Explainable AI</h3>
+            {% if segmentation.get('mask_image') %}
+                <p><strong>Predicted Binary Crack Mask</strong></p>
+                <img class="uploaded-preview" src="{{ url_for('processed_file', filename=segmentation.mask_image) }}" alt="U-Net crack mask">
+            {% endif %}
+            {% if explainability.get('overlay_image') %}
+                <p style="margin-top:20px;"><strong>U-Net Crack Overlay</strong></p>
+                <img class="uploaded-preview" src="{{ url_for('processed_file', filename=explainability.overlay_image) }}" alt="Crack overlay">
+            {% endif %}
+            {% if explainability.get('gradcam_results') %}
+                {% for g in explainability.gradcam_results if g.status == 'Success' %}
+                    <p style="margin-top:20px;"><strong>Grad-CAM (Detection {{ g.detection_index }}: {{ g.predicted_class }})</strong></p>
+                    <img class="uploaded-preview" src="{{ url_for('processed_file', filename=g.image) }}" alt="Grad-CAM">
+                {% endfor %}
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if geometry and geometry.get('status') == 'Success' %}
+        <div class="quality-card" style="margin-bottom:20px;">
+            <h3>Crack Geometry Measurements</h3>
+            <div class="quality-metrics">
+                <div class="metric-card"><span>Area</span><strong>{{ geometry.area_pixels }} px²</strong></div>
+                <div class="metric-card"><span>Length</span><strong>{{ geometry.length_pixels }} px</strong></div>
+                <div class="metric-card"><span>Avg Width</span><strong>{{ geometry.average_width_pixels }} px</strong></div>
+                <div class="metric-card"><span>Max Width</span><strong>{{ geometry.maximum_width_pixels }} px</strong></div>
+                <div class="metric-card"><span>Orientation</span><strong>{{ geometry.orientation_degrees or 'N/A' }}°</strong></div>
+                <div class="metric-card"><span>Calibration</span><strong>{{ geometry.calibration_status }}</strong></div>
+                {% if geometry.length_mm is not none %}
+                <div class="metric-card"><span>Length (mm)</span><strong>{{ geometry.length_mm }} mm</strong></div>
+                <div class="metric-card"><span>Max Width (mm)</span><strong>{{ geometry.maximum_width_mm }} mm</strong></div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if inspection.latitude is not none and inspection.longitude is not none %}
+        <div class="quality-card">
+            <h3>Geographic Location</h3>
+            <p>Coordinates: {{ inspection.latitude }}, {{ inspection.longitude }} ({{ inspection.coordinate_source }})</p>
+            <div id="detailMap" style="height:280px;width:100%;border-radius:10px;"></div>
+        </div>
+        {% endif %}
+    </section>
+
+</main>
+
+{% if inspection.latitude is not none and inspection.longitude is not none %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (typeof L === "undefined") return;
+    const lat = {{ inspection.latitude|tojson }};
+    const lng = {{ inspection.longitude|tojson }};
+    const m = L.map("detailMap").setView([lat, lng], 15);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(m);
+    L.marker([lat, lng]).addTo(m).bindPopup("Inspection #{{ inspection.id }}").openPopup();
+});
+</script>
+{% endif %}
+</body>
+</html>

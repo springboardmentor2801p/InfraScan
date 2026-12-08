@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan | Inspection Task Assignments</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="admin-page">
+    <main class="admin-container">
+        <header class="admin-header">
+            <div>
+                <span class="assets-eyebrow">INFRASCAN WORKFLOW</span>
+                <h1>Inspection Tasks &amp; Assignments</h1>
+                <p>
+                    {% if current_user.role in ['infrastructure_manager', 'admin'] %}
+                        Assign infrastructure inspection tasks to field inspectors and track completion.
+                    {% else %}
+                        Manage your assigned infrastructure inspections and submit AI-assisted reports.
+                    {% endif %}
+                </p>
+            </div>
+            <a href="{{ role_dashboard_url }}" class="assets-back-button">← Back to Dashboard</a>
+        </header>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="assets-messages">
+                    {% for message in messages %}
+                        <p>{{ message }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% if current_user.role in ['infrastructure_manager', 'admin'] %}
+        <section class="admin-table-card" style="margin-bottom:24px;">
+            <div class="admin-table-heading">
+                <div>
+                    <h2>Assign New Inspection Task</h2>
+                    <p>Select an infrastructure asset, target structure type, and field inspector.</p>
+                </div>
+            </div>
+            <div style="padding:20px 24px;">
+                <form method="POST" action="{{ url_for('inspection_assignments') }}" class="asset-form">
+                    <input type="hidden" name="action" value="create">
+                    <div class="asset-input-group">
+                        <label for="inspector_id">Assign Inspector *</label>
+                        <select id="inspector_id" name="inspector_id" required>
+                            <option value="">-- Select Inspector --</option>
+                            {% for insp in inspectors %}
+                                <option value="{{ insp.id }}">{{ insp.display_name() }} (@{{ insp.username }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="asset_id">Infrastructure Asset (Optional)</label>
+                        <select id="asset_id" name="asset_id">
+                            <option value="">-- General / Unlinked Structure --</option>
+                            {% for a in assets %}
+                                <option value="{{ a.id }}">#{{ a.id }} - {{ a.asset_name }} ({{ a.asset_type }}, {{ a.location }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="infrastructure_type">Infrastructure Type *</label>
+                        <select id="infrastructure_type" name="infrastructure_type" required>
+                            {% for kind in infrastructure_types %}
+                                <option value="{{ kind }}">{{ kind }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="location_name">Location / Section</label>
+                        <input type="text" id="location_name" name="location_name" placeholder="e.g. Pier 2, Span B">
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="priority">Priority</label>
+                        <select id="priority" name="priority">
+                            <option value="Low">Low</option>
+                            <option value="Medium" selected>Medium</option>
+                            <option value="High">High</option>
+                            <option value="Critical">Critical</option>
+                        </select>
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="due_date">Due Date</label>
+                        <input type="date" id="due_date" name="due_date">
+                    </div>
+                    <div class="asset-input-group">
+                        <label for="instructions">Inspection Instructions</label>
+                        <textarea id="instructions" name="instructions" rows="3" placeholder="Specific structural areas or defects to check..."></textarea>
+                    </div>
+                    <div class="asset-form-actions">
+                        <button type="submit" class="save-asset-button">Assign Inspection Task</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+        {% endif %}
+
+        <section class="admin-table-card">
+            <div class="admin-table-heading">
+                <div>
+                    <h2>Assigned Inspection Queue</h2>
+                    <p>Track status, due dates, and linked completed inspection reports.</p>
+                </div>
+            </div>
+            <div class="admin-table-wrapper">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Task ID</th>
+                            <th>Asset / Structure</th>
+                            <th>Inspector</th>
+                            <th>Priority &amp; Due Date</th>
+                            <th>Instructions</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for task in assignments %}
+                        <tr>
+                            <td>#{{ task.id }}</td>
+                            <td>
+                                <strong>{{ task.asset.asset_name if task.asset else task.infrastructure_type }}</strong>
+                                <div style="font-size:12px;color:#64748b;">{{ task.infrastructure_type }}{% if task.location_name %} · {{ task.location_name }}{% endif %}</div>
+                            </td>
+                            <td>{{ task.inspector.display_name() if task.inspector else task.inspector_id }}</td>
+                            <td>
+                                <strong>{{ task.priority }}</strong>
+                                {% if task.due_date %}
+                                    <div style="font-size:12px;color:#64748b;">Due: {{ task.due_date.strftime('%d-%m-%Y') }}</div>
+                                {% endif %}
+                            </td>
+                            <td>{{ task.instructions or 'Standard surface inspection' }}</td>
+                            <td><span class="user-role regular-role">{{ task.status }}</span></td>
+                            <td>
+                                {% if task.completed_inspection_id %}
+                                    <a href="{{ url_for('inspection_detail', inspection_id=task.completed_inspection_id) }}" class="edit-asset-button">View Report #{{ task.completed_inspection_id }}</a>
+                                {% elif current_user.role in ['infrastructure_inspector', 'admin'] and task.status in ['Assigned', 'In Progress'] %}
+                                    <a href="{{ url_for('upload_image', assignment_id=task.id) }}" class="edit-asset-button" style="display:inline-block;margin-bottom:6px;">Start / Upload Scan</a>
+                                {% endif %}
+                                <form method="POST" action="{{ url_for('inspection_assignments') }}" style="display:flex;gap:6px;margin-top:6px;">
+                                    <input type="hidden" name="action" value="update_status">
+                                    <input type="hidden" name="assignment_id" value="{{ task.id }}">
+                                    <select name="status" style="min-height:36px;padding:6px;">
+                                        {% for st in assignment_statuses %}
+                                            {% if not (current_user.role == 'infrastructure_inspector' and st == 'Cancelled') %}
+                                                <option value="{{ st }}" {% if task.status == st %}selected{% endif %}>{{ st }}</option>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" style="min-height:36px;padding:6px 10px;">Update</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="admin-empty">No inspection tasks assigned yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="assets-footer">InfraScan | AI-Powered Infrastructure Assessment</footer>
+    </main>
+</body>
+</html>

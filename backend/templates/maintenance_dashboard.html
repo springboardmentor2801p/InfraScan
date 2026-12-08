@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan | Maintenance Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 28px; background: #f3f6fb;
+            color: #1f2937; font-family: Arial, sans-serif;
+        }
+        .container { max-width: 1200px; margin: auto; }
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 14px; margin-bottom: 24px;
+        }
+        h1 { margin: 0 0 7px; color: #173b63; }
+        .subtitle { color: #64748b; margin: 0; }
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn {
+            display: inline-block; padding: 10px 14px; border-radius: 7px;
+            background: #1d4ed8; color: white; text-decoration: none;
+            font-weight: 600; font-size: 14px;
+        }
+        .btn.secondary { background: #475569; }
+        .cards {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 16px; margin-bottom: 22px;
+        }
+        .card, .panel {
+            background: white; border-radius: 12px; padding: 20px;
+            box-shadow: 0 3px 14px rgba(15, 23, 42, .06);
+        }
+        .metric-label { color: #64748b; font-size: 14px; }
+        .metric { font-size: 30px; font-weight: 700; margin-top: 9px; color: #173b63; }
+        .progress-track {
+            height: 12px; background: #e2e8f0; border-radius: 20px;
+            overflow: hidden; margin-top: 13px;
+        }
+        .progress-fill { height: 100%; background: #16a34a; }
+        .charts {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 18px; margin-bottom: 22px;
+        }
+        .panel h2 { margin: 0 0 16px; font-size: 18px; color: #173b63; }
+        .chart-wrap { height: 280px; position: relative; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; min-width: 720px; }
+        th, td { padding: 12px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+        th { color: #475569; background: #f8fafc; font-size: 13px; }
+        td { font-size: 14px; }
+        .pill { display: inline-block; padding: 5px 9px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+        .Critical { color: #991b1b; background: #fee2e2; }
+        .High { color: #9a3412; background: #ffedd5; }
+        .Medium { color: #854d0e; background: #fef3c7; }
+        .Low { color: #166534; background: #dcfce7; }
+        .Pending { color: #92400e; background: #fef3c7; }
+        .Scheduled { color: #1d4ed8; background: #dbeafe; }
+        .InProgress { color: #4338ca; background: #e0e7ff; }
+        .Completed { color: #166534; background: #dcfce7; }
+        .empty { text-align: center; padding: 28px; color: #64748b; }
+        @media (max-width: 600px) { body { padding: 16px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>Maintenance Dashboard</h1>
+            <p class="subtitle">Welcome, {{ current_user.display_name() }} ({{ get_role_label(current_user.role) }}) · Track maintenance tasks, priorities, and repair history.</p>
+        </div>
+        <nav class="actions">
+            <a class="btn" href="{{ url_for('maintenance_prioritization') }}">Manage &amp; Update Tasks</a>
+            <a class="btn secondary" href="{{ url_for('assets') }}">Assets</a>
+            <a class="btn secondary" href="{{ url_for('infrastructure_damage_map') }}">Damage Map</a>
+            <a class="btn secondary" href="{{ url_for('notifications') }}">Notifications</a>
+            {% if current_user.role in ['infrastructure_manager', 'admin'] %}
+                <a class="btn secondary" href="{{ url_for('dashboard') }}">Manager Dashboard</a>
+            {% endif %}
+            <form method="POST" action="{{ url_for('logout') }}" style="display:inline;">
+                <button class="btn secondary" type="submit" style="border:0;cursor:pointer;">Sign Out</button>
+            </form>
+        </nav>
+    </header>
+
+    <section class="cards">
+        <div class="card">
+            <div class="metric-label">Total Tasks</div>
+            <div class="metric">{{ total_tasks }}</div>
+        </div>
+        <div class="card">
+            <div class="metric-label">Pending</div>
+            <div class="metric">{{ status_counts["Pending"] }}</div>
+        </div>
+        <div class="card">
+            <div class="metric-label">In Progress / Scheduled</div>
+            <div class="metric">{{ status_counts["In Progress"] + status_counts["Scheduled"] }}</div>
+        </div>
+        <div class="card">
+            <div class="metric-label">Completed</div>
+            <div class="metric">{{ status_counts["Completed"] }}</div>
+        </div>
+        <div class="card">
+            <div class="metric-label">Verified Repairs</div>
+            <div class="metric">{{ verified_count }} / {{ total_tasks }}</div>
+        </div>
+        <div class="card">
+            <div class="metric-label">Costs (Est / Act)</div>
+            <div class="metric" style="font-size:21px;">${{ "%.0f"|format(total_estimated_cost) }} / ${{ "%.0f"|format(total_actual_cost) }}</div>
+        </div>
+        <div class="card">
+            <div class="metric-label">Completion Progress</div>
+            <div class="metric">{{ completion_percent }}%</div>
+            <div class="progress-track">
+                <div class="progress-fill" style="width: {{ completion_percent }}%;"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="charts">
+        <div class="panel">
+            <h2>Task Status Distribution</h2>
+            <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
+        </div>
+        <div class="panel">
+            <h2>Priority Distribution</h2>
+            <div class="chart-wrap"><canvas id="priorityChart"></canvas></div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Maintenance Task Details &amp; Repair History</h2>
+        {% if task_rows %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Task ID</th>
+                        <th>Inspection &amp; Structure</th>
+                        <th>Priority</th>
+                        <th>Approval</th>
+                        <th>Status</th>
+                        <th>Materials &amp; Cost</th>
+                        <th>Repair / Photos</th>
+                        <th>Report</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for row in task_rows %}
+                    <tr>
+                        <td>#{{ row.task.id }}</td>
+                        <td>
+                            {% if row.inspection %}
+                                #{{ row.inspection.id }} — {{ row.inspection.infrastructure_type or 'Road' }}
+                                {% if row.inspection.location_name %} ({{ row.inspection.location_name }}){% endif %}
+                            {% else %}
+                                Inspection #{{ row.task.inspection_id }}
+                            {% endif %}
+                        </td>
+                        <td><span class="pill {{ row.task.priority.split(' ')[0] }}">{{ row.task.priority }}</span></td>
+                        <td><span class="pill">{{ row.task.approval_status }}</span></td>
+                        <td>
+                            <span class="pill {{ row.task.status|replace(' ', '') }}">{{ row.task.status }}</span>
+                            {% if row.task.completion_verified %}<div style="font-size:11px;color:#166534;font-weight:700;">Verified</div>{% endif %}
+                        </td>
+                        <td>
+                            {{ row.task.materials_used or 'N/A' }}
+                            <div style="font-size:12px;color:#64748b;">Est: ${{ "%.2f"|format(row.task.estimated_cost or 0) }} · Act: ${{ "%.2f"|format(row.task.actual_cost or 0) }}</div>
+                        </td>
+                        <td>
+                            {{ row.task.repair_details or row.task.notes or row.task.recommendation }}
+                            {% if row.photos %}
+                                <div style="margin-top:6px;">
+                                    {% for p in row.photos %}
+                                        <a href="{{ url_for('repair_photo_file', filename=p) }}" target="_blank" style="font-size:12px;margin-right:6px;">Photo {{ loop.index }}</a>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('inspection_detail', inspection_id=row.task.inspection_id) }}">View Report</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <div class="empty">
+                No maintenance tasks assigned yet.
+            </div>
+        {% endif %}
+    </section>
+</div>
+
+<script>
+    const statusValues = {{ [
+        status_counts["Pending"],
+        status_counts["Scheduled"],
+        status_counts["In Progress"],
+        status_counts["Completed"]
+    ] | tojson }};
+
+    const priorityValues = {{ [
+        priority_counts["Critical"],
+        priority_counts["High"],
+        priority_counts["Medium"],
+        priority_counts["Low"]
+    ] | tojson }};
+
+    new Chart(document.getElementById("statusChart"), {
+        type: "doughnut",
+        data: {
+            labels: ["Pending", "Scheduled", "In Progress", "Completed"],
+            datasets: [{ data: statusValues }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+
+    new Chart(document.getElementById("priorityChart"), {
+        type: "bar",
+        data: {
+            labels: ["Critical", "High", "Medium", "Low"],
+            datasets: [{ label: "Number of Tasks", data: priorityValues }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+</script>
+</body>
+</html>

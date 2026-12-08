@@ -1,0 +1,35 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan</title>
+</head>
+<body>
+    <h1>InfraScan</h1>
+    <h2>Infrastructure Crack and Damage Analysis</h2>
+    <p>SDNET2018 | RDD2022 | Crack500</p>
+    <p id="status">Checking backend connection...</p>
+
+
+<script>
+    fetch("/health")
+        .then(response => {
+            if (!response.ok) {
+                throw new Error("Backend request failed");
+            }
+            return response.json();
+        })
+        .then(data => {
+            document.getElementById("status").textContent =
+                "Backend Status: " + data.status;
+        })
+        .catch(error => {
+            document.getElementById("status").textContent =
+                "Backend connection failed: " + error.message;
+        });
+</script>
+
+</body>
+</html>

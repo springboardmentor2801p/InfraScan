@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance Work Orders &amp; Prioritization - InfraScan</title>
+
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f5f9;
+            margin: 0;
+            color: #263445;
+        }
+        .container {
+            max-width: 1220px;
+            margin: 35px auto;
+            padding: 20px;
+        }
+        h2, h3 { color: #1e3a5f; }
+        .panel {
+            background: white;
+            padding: 22px;
+            margin: 20px 0;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #00000012;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            background: white;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 11px;
+            text-align: center;
+            vertical-align: top;
+        }
+        th { background: #1e3a5f; color: white; }
+        .critical { color: #c62828; font-weight: bold; }
+        .high { color: #e65100; font-weight: bold; }
+        .medium { color: #b8860b; font-weight: bold; }
+        .low { color: #278044; font-weight: bold; }
+        button, .back {
+            display: inline-block;
+            background: #1e3a5f;
+            color: white;
+            border: none;
+            padding: 9px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        button:hover, .back:hover { background: #315e8c; }
+        input, select, textarea {
+            width: 100%;
+            padding: 8px;
+            margin: 4px 0 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font: inherit;
+        }
+        input[type="checkbox"] { width: auto; margin-right: 6px; }
+        textarea { min-height: 65px; resize: vertical; }
+        .table-wrapper { overflow-x: auto; }
+        .task-form { min-width: 240px; text-align: left; }
+        .message {
+            padding: 12px 15px;
+            margin: 10px 0;
+            border-radius: 6px;
+            background: #e8f4ff;
+            border: 1px solid #b8dcf7;
+            color: #174a70;
+        }
+        .muted { color: #667085; font-size: 12px; display: block; margin-top: 4px; text-align: left; }
+        .pill { display: inline-block; padding: 4px 8px; border-radius: 14px; font-size: 11px; font-weight: bold; background: #e8eef7; color: #1e3a5f; }
+        .photo-strip { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+        .photo-strip img { width: 78px; height: 60px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1; }
+        @media (max-width: 700px) {
+            .container { margin: 12px auto; padding: 12px; }
+            .panel { padding: 15px; }
+            th, td { padding: 8px; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Maintenance Work Orders &amp; Prioritization</h2>
+    <p>Create and schedule work orders, manage materials, equipment, and costs, upload repair photos, approve plans, and verify completion.</p>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            {% for message in messages %}
+                <div class="message" role="status">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    {% if current_user.role in ['maintenance_engineer', 'infrastructure_manager', 'civil_engineer', 'admin'] %}
+    <div class="panel">
+        <h3>1. Create &amp; Schedule Maintenance Work Orders</h3>
+        {% if inspections %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Inspection</th>
+                        <th>Asset / Type</th>
+                        <th>Severity</th>
+                        <th>Suggested Priority</th>
+                        <th>Create Work Order &amp; Resources</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for item in inspections %}
+                    {% set result = calculate_maintenance_priority(item) %}
+                    <tr>
+                        <td>
+                            <strong>#{{ item.id }}</strong>
+                            <div><a href="{{ url_for('inspection_detail', inspection_id=item.id) }}">View Report</a></div>
+                        </td>
+                        <td>
+                            {{ item.asset.asset_name if item.asset else (item.infrastructure_type or 'Road') }}
+                            {% if item.location_name %}<div class="muted">{{ item.location_name }}</div>{% endif %}
+                        </td>
+                        <td>{{ item.severity or 'N/A' }} ({{ "%.2f"|format(item.coverage_percent or 0) }}%)</td>
+                        <td class="{{ result[0]|lower }}">{{ item.priority_level or result[0] }}</td>
+                        <td>
+                            <form method="POST" action="{{ url_for('maintenance_prioritization') }}" class="task-form">
+                                <input type="hidden" name="action" value="create">
+                                <input type="hidden" name="inspection_id" value="{{ item.id }}">
+
+                                <label class="muted">Priority</label>
+                                <select name="priority">
+                                    {% for p in maintenance_priorities %}
+                                        <option value="{{ p }}" {% if (item.priority_level or result[0]) == p %}selected{% endif %}>{{ p }}</option>
+                                    {% endfor %}
+                                </select>
+
+                                <label class="muted">Assign Repair Lead / Engineer</label>
+                                <select name="assigned_to_user_id">
+                                    <option value="">-- Self / Open Queue --</option>
+                                    {% for m_user in maintenance_users %}
+                                        <option value="{{ m_user.id }}">{{ m_user.display_name() }} (@{{ m_user.username }})</option>
+                                    {% endfor %}
+                                </select>
+
+                                <label class="muted">Scheduled Start Date</label>
+                                <input type="date" name="scheduled_date">
+
+                                <label class="muted">Due Date</label>
+                                <input type="date" name="due_date">
+
+                                <label class="muted">Materials Required</label>
+                                <input type="text" name="materials_used" placeholder="e.g. Epoxy resin, cold patch asphalt">
+
+                                <label class="muted">Equipment Required</label>
+                                <input type="text" name="equipment_used" placeholder="e.g. Crack router, compactor">
+
+                                <label class="muted">Estimated Cost ($)</label>
+                                <input type="number" step="0.01" min="0" name="estimated_cost" placeholder="0.00">
+
+                                <label class="muted">Repair Scope / Action</label>
+                                <textarea name="recommendation" placeholder="Repair recommendation...">{{ item.repair_recommendation or result[1] }}</textarea>
+
+                                <button type="submit">Create Work Order</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p>All eligible inspections already have maintenance work orders.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="panel">
+        <h3>2. Active Work Orders, Resources, Repair Photos &amp; Verification</h3>
+        {% if tasks %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Work Order</th>
+                        <th>Inspection &amp; Recommendations</th>
+                        <th>Plan Approval</th>
+                        <th>Update Progress, Costs &amp; Photos</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for task in tasks %}
+                    <tr>
+                        <td>
+                            <strong>WO #{{ task.id }}</strong>
+                            <div style="margin:6px 0;"><span class="pill">{{ task.status }}</span></div>
+                            <div class="{{ (task.priority or '')|lower }}">{{ task.priority }}</div>
+                            {% if task.scheduled_date %}<div class="muted">Scheduled: {{ task.scheduled_date.strftime('%d-%m-%Y') }}</div>{% endif %}
+                            {% if task.due_date %}<div class="muted">Due: {{ task.due_date.strftime('%d-%m-%Y') }}</div>{% endif %}
+                            <div style="margin-top:8px;">
+                                <span class="pill" style="background:{% if task.completion_verified %}#dcfce7;color:#166534{% else %}#fef3c7;color:#92400e{% endif %};">
+                                    {{ "Verified" if task.completion_verified else "Unverified" }}
+                                </span>
+                            </div>
+                        </td>
+                        <td style="text-align:left;max-width:260px;">
+                            <strong>Inspection #{{ task.inspection_id }}</strong>
+                            {% if task.inspection %}
+                                <div class="muted">{{ task.inspection.infrastructure_type or 'Road' }}{% if task.inspection.location_name %} · {{ task.inspection.location_name }}{% endif %}</div>
+                                <div class="muted">Severity: {{ task.inspection.severity }}</div>
+                            {% endif %}
+                            <div style="margin:6px 0;">
+                                <a href="{{ url_for('inspection_detail', inspection_id=task.inspection_id) }}">Damage Report</a> |
+                                <a href="{{ url_for('download_inspection_report', inspection_id=task.inspection_id) }}">PDF</a>
+                            </div>
+                            <div>{{ task.recommendation }}</div>
+                            {% if task.inspection and task.inspection.repair_recommendation and task.inspection.repair_recommendation != task.recommendation %}
+                                <div class="muted" style="margin-top:6px;"><strong>Engineer Guidance:</strong> {{ task.inspection.repair_recommendation }}</div>
+                            {% endif %}
+                            {% set photos = task_photos.get(task.id, []) %}
+                            {% if photos %}
+                                <div class="muted" style="margin-top:8px;"><strong>Repair Photographs ({{ photos|length }}):</strong></div>
+                                <div class="photo-strip">
+                                    {% for p in photos %}
+                                        <a href="{{ url_for('repair_photo_file', filename=p) }}" target="_blank">
+                                            <img src="{{ url_for('repair_photo_file', filename=p) }}" alt="Repair photo">
+                                        </a>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td style="text-align:left;min-width:190px;">
+                            <div><span class="pill">{{ task.approval_status }}</span></div>
+                            {% if task.manager_notes %}
+                                <div class="muted" style="margin-top:6px;"><strong>Manager Note:</strong> {{ task.manager_notes }}</div>
+                            {% endif %}
+                            {% if current_user.role in ['infrastructure_manager', 'admin'] %}
+                                <form method="POST" action="{{ url_for('maintenance_prioritization') }}" style="margin-top:10px;">
+                                    <input type="hidden" name="action" value="approve">
+                                    <input type="hidden" name="task_id" value="{{ task.id }}">
+                                    <label class="muted">Plan Decision</label>
+                                    <select name="approval_status">
+                                        {% for ap in maintenance_approval_statuses %}
+                                            <option value="{{ ap }}" {% if task.approval_status == ap %}selected{% endif %}>{{ ap }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <textarea name="manager_notes" placeholder="Approval or revision notes...">{{ task.manager_notes or '' }}</textarea>
+                                    <button type="submit">Save Approval</button>
+                                </form>
+                            {% endif %}
+                            {% if current_user.role in ['maintenance_engineer', 'infrastructure_manager', 'admin'] and not task.completion_verified %}
+                                <form method="POST" action="{{ url_for('maintenance_prioritization') }}" style="margin-top:12px;">
+                                    <input type="hidden" name="action" value="verify">
+                                    <input type="hidden" name="task_id" value="{{ task.id }}">
+                                    <input type="text" name="verification_notes" placeholder="Verification remarks...">
+                                    <button type="submit" style="background:#15803d;">Verify Repair Completion</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="POST" action="{{ url_for('maintenance_prioritization') }}" enctype="multipart/form-data" class="task-form">
+                                <input type="hidden" name="action" value="update">
+                                <input type="hidden" name="task_id" value="{{ task.id }}">
+
+                                <label class="muted" for="status-{{ task.id }}">Progress Status</label>
+                                <select id="status-{{ task.id }}" name="status" required>
+                                    {% for st in maintenance_statuses %}
+                                        <option value="{{ st }}" {% if task.status == st %}selected{% endif %}>{{ st }}</option>
+                                    {% endfor %}
+                                </select>
+
+                                <label class="muted" for="assigned-user-{{ task.id }}">Assign Engineer / Technician</label>
+                                <select id="assigned-user-{{ task.id }}" name="assigned_to_user_id">
+                                    <option value="">-- Keep Current ({{ task.assigned_to or 'Open' }}) --</option>
+                                    {% for m_user in maintenance_users %}
+                                        <option value="{{ m_user.id }}" {% if task.assigned_to_user_id == m_user.id %}selected{% endif %}>{{ m_user.display_name() }}</option>
+                                    {% endfor %}
+                                </select>
+
+                                <label class="muted" for="sched-{{ task.id }}">Scheduled Date</label>
+                                <input id="sched-{{ task.id }}" type="date" name="scheduled_date" value="{{ task.scheduled_date.strftime('%Y-%m-%d') if task.scheduled_date else '' }}">
+
+                                <label class="muted" for="due-{{ task.id }}">Due Date</label>
+                                <input id="due-{{ task.id }}" type="date" name="due_date" value="{{ task.due_date.strftime('%Y-%m-%d') if task.due_date else '' }}">
+
+                                <label class="muted" for="mat-{{ task.id }}">Materials Used</label>
+                                <input id="mat-{{ task.id }}" type="text" name="materials_used" value="{{ task.materials_used or '' }}" placeholder="Materials">
+
+                                <label class="muted" for="eqp-{{ task.id }}">Equipment Used</label>
+                                <input id="eqp-{{ task.id }}" type="text" name="equipment_used" value="{{ task.equipment_used or '' }}" placeholder="Equipment">
+
+                                <label class="muted" for="est-{{ task.id }}">Estimated Cost ($)</label>
+                                <input id="est-{{ task.id }}" type="number" step="0.01" min="0" name="estimated_cost" value="{{ task.estimated_cost if task.estimated_cost is not none else '' }}">
+
+                                <label class="muted" for="act-{{ task.id }}">Actual Cost ($)</label>
+                                <input id="act-{{ task.id }}" type="number" step="0.01" min="0" name="actual_cost" value="{{ task.actual_cost if task.actual_cost is not none else '' }}">
+
+                                <label class="muted" for="repair-{{ task.id }}">Repair Details</label>
+                                <textarea id="repair-{{ task.id }}" name="repair_details" placeholder="Repair actions performed...">{{ task.repair_details or '' }}</textarea>
+
+                                <label class="muted" for="notes-{{ task.id }}">Observations</label>
+                                <textarea id="notes-{{ task.id }}" name="notes" placeholder="Field observations...">{{ task.notes or '' }}</textarea>
+
+                                <label class="muted" for="photos-{{ task.id }}">Upload Repair Photograph(s)</label>
+                                <input id="photos-{{ task.id }}" type="file" name="repair_photos" accept=".png,.jpg,.jpeg,.webp" multiple>
+
+                                <label class="muted">
+                                    <input type="checkbox" name="completion_verified" {% if task.completion_verified %}checked{% endif %}>
+                                    Mark repair completion verified
+                                </label>
+
+                                <button type="submit">Save Work Order Update</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p>No maintenance work orders created yet.</p>
+        {% endif %}
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="{{ url_for('maintenance_dashboard') }}" class="back">Maintenance Dashboard</a>
+        <a href="{{ url_for('dashboard') }}" class="back">Back to Dashboard</a>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,4 @@
+Model,Training Epochs,Precision (%),Recall (%),mAP50 (%),mAP50-95 (%)
+YOLO11n,10,30.56,27.68,20.97,8.66
+YOLO11s,5,20.2,19.68,12.62,4.93
+RT-DETR-L,3,1.03,4.64,0.47,0.11

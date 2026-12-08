@@ -1,0 +1,406 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Infrastructure Damage Map | InfraScan</title>
+
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    >
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 25px;
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            color: #1f2937;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+        }
+
+        .header a {
+            text-decoration: none;
+            background: #2563eb;
+            color: white;
+            padding: 10px 16px;
+            border-radius: 7px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .stat-card h3 {
+            margin: 0 0 10px;
+            font-size: 14px;
+            color: #64748b;
+        }
+
+        .stat-card p {
+            margin: 0;
+            font-size: 27px;
+            font-weight: bold;
+        }
+
+        .map-panel {
+            background: white;
+            padding: 18px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        #map {
+            width: 100%;
+            height: 550px;
+            border-radius: 8px;
+            z-index: 1;
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin: 15px 0;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 14px;
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .notice {
+            margin-top: 18px;
+            padding: 13px;
+            background: #fff7ed;
+            border-left: 4px solid #f59e0b;
+            border-radius: 5px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .empty-state {
+            background: white;
+            padding: 35px;
+            text-align: center;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .empty-state a {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 10px 16px;
+            background: #2563eb;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+        }
+
+        .popup-image {
+            display: block;
+            width: 100%;
+            max-width: 220px;
+            margin: 10px 0;
+            border-radius: 6px;
+        }
+
+        .popup-link {
+            display: inline-block;
+            margin-top: 8px;
+            color: #2563eb;
+            font-weight: bold;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+
+            #map {
+                height: 430px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <div class="header">
+        <h1>Infrastructure Damage Map</h1>
+
+        <a href="{{ url_for('dashboard') }}">
+            Back to Dashboard
+        </a>
+    </div>
+
+    <div class="stats">
+        <div class="stat-card">
+            <h3>Total Inspections</h3>
+            <p>{{ total_inspections }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Mapped Locations</h3>
+            <p>{{ mapped_count }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Without Coordinates</h3>
+            <p>{{ unmapped_count }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>High Severity Inspections</h3>
+            <p>{{ severity_counts.get('High', 0) }}</p>
+        </div>
+    </div>
+
+    {% if map_points %}
+
+    <div class="map-panel">
+
+        <h2>Damage Locations</h2>
+
+        <div class="legend">
+            <div class="legend-item">
+                <span class="legend-dot" style="background:#dc2626;"></span>
+                High
+            </div>
+
+            <div class="legend-item">
+                <span class="legend-dot" style="background:#f59e0b;"></span>
+                Moderate
+            </div>
+
+            <div class="legend-item">
+                <span class="legend-dot" style="background:#16a34a;"></span>
+                Low
+            </div>
+
+            <div class="legend-item">
+                <span class="legend-dot" style="background:#64748b;"></span>
+                Not Assessed
+            </div>
+        </div>
+
+        <div id="map"></div>
+
+        <div class="notice">
+            <strong>Location information:</strong>
+            Map markers use the coordinates saved with each inspection.
+            Manually selected coordinates are reference locations and are
+            not verified image-capture locations.
+        </div>
+
+    </div>
+
+    {% else %}
+
+    <div class="empty-state">
+        <h2>No Mapped Inspections Found</h2>
+
+        <p>
+            No inspection records with valid coordinates are available.
+            Upload an image and select its reference location to display it here.
+        </p>
+
+        {% if current_user.role in ['infrastructure_inspector', 'civil_engineer', 'admin'] %}
+        <a href="{{ url_for('upload_image') }}">
+            Upload Inspection
+        </a>
+        {% endif %}
+    </div>
+
+    {% endif %}
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+{% if map_points %}
+<script>
+    const points = {{ map_points | tojson }};
+
+    const map = L.map("map");
+
+    L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            maxZoom: 19,
+            attribution: "&copy; OpenStreetMap contributors"
+        }
+    ).addTo(map);
+
+    const bounds = [];
+
+    function markerColor(severity) {
+        if (severity === "High") return "#dc2626";
+        if (severity === "Moderate") return "#f59e0b";
+        if (severity === "Low") return "#16a34a";
+
+        return "#64748b";
+    }
+
+    points.forEach(function(point) {
+
+        const latitude = Number(point.latitude);
+        const longitude = Number(point.longitude);
+
+        if (
+            !Number.isFinite(latitude) ||
+            !Number.isFinite(longitude) ||
+            latitude < -90 || latitude > 90 ||
+            longitude < -180 || longitude > 180
+        ) {
+            return;
+        }
+
+        const color = markerColor(point.severity);
+
+        const marker = L.circleMarker(
+            [latitude, longitude],
+            {
+                radius: 9,
+                color: color,
+                fillColor: color,
+                fillOpacity: 0.85,
+                weight: 2
+            }
+        ).addTo(map);
+
+        // Create popup using DOM elements to avoid unsafe HTML interpolation.
+        const popup = document.createElement("div");
+        popup.style.minWidth = "200px";
+
+        function addText(label, value, tag = "p") {
+            const element = document.createElement(tag);
+
+            if (tag === "strong") {
+                element.textContent = value;
+            } else {
+                element.textContent =
+                    label + ": " + (value ?? "N/A");
+            }
+
+            popup.appendChild(element);
+        }
+
+        addText("", "Inspection #" + point.id, "strong");
+        addText("Structure", point.infrastructure_type);
+        addText("Status", point.workflow_status);
+        addText("Severity", point.severity);
+        addText("Damage", point.category);
+        addText("Detection count", point.detection_count);
+
+        addText(
+            "Coverage",
+            point.coverage === null
+                ? "Not available"
+                : point.coverage + "%"
+        );
+
+        addText("Date", point.inspected_at);
+        addText("Coordinate source", point.coordinate_source);
+
+        if (point.image_url) {
+            const image = document.createElement("img");
+
+            image.src = point.image_url;
+            image.alt = "Inspection image";
+            image.className = "popup-image";
+
+            image.onerror = function() {
+                this.style.display = "none";
+            };
+
+            popup.appendChild(image);
+        }
+
+        if (point.detail_url) {
+            const detailLink = document.createElement("a");
+            detailLink.href = point.detail_url;
+            detailLink.textContent = "Open inspection report";
+            detailLink.className = "popup-link";
+            detailLink.style.marginRight = "12px";
+            popup.appendChild(detailLink);
+        }
+
+        if (point.report_url) {
+            const link = document.createElement("a");
+
+            link.href = point.report_url;
+            link.textContent = "Download PDF";
+            link.className = "popup-link";
+
+            popup.appendChild(link);
+        }
+
+        marker.bindPopup(popup);
+
+        bounds.push([latitude, longitude]);
+    });
+
+    if (bounds.length === 1) {
+        map.setView(bounds[0], 15);
+    } else if (bounds.length > 1) {
+        map.fitBounds(bounds, {
+            padding: [35, 35],
+            maxZoom: 15
+        });
+    } else {
+        map.setView([20.5937, 78.9629], 5);
+    }
+
+    setTimeout(function() {
+        map.invalidateSize();
+    }, 300);
+</script>
+{% endif %}
+
+</body>
+</html>

@@ -1,0 +1,934 @@
+
+========== UPLOAD ==========
+        asset_id
+    )
+
+    db.session.delete(asset)
+
+    db.session.commit()
+
+    flash(
+        "Asset deleted successfully."
+    )
+
+    return redirect(
+        url_for("assets")
+    )
+
+
+# --------------------------------------------------
+# IMAGE UPLOAD AND DAMAGE ANALYSIS
+# --------------------------------------------------
+
+@app.route("/upload", methods=["GET", "POST"])
+@login_required
+def upload_image():
+
+    if request.method == "POST":
+
+        # STEP 0: Validate calibration values
+
+        try:
+
+            reference_mm, reference_pixels = (
+                read_calibration_values()
+            )
+
+        except ValueError as error:
+
+            flash(str(error))
+
+            return redirect(
+                url_for("upload_image")
+            )
+
+        # Validate uploaded file
+
+        if "image" not in request.files:
+
+            flash(
+                "Please select an image."
+            )
+
+            return redirect(
+                url_for("upload_image")
+            )
+
+        image = request.files["image"]
+
+        if not image.filename:
+
+            flash(
+                "No image selected."
+            )
+
+            return redirect(
+                url_for("upload_image")
+            )
+
+        filename = secure_filename(
+            image.filename
+        )
+
+        if not filename or "." not in filename:
+
+            flash(
+                "Invalid filename."
+            )
+
+            return redirect(
+                url_for("upload_image")
+            )
+
+        extension = filename.rsplit(
+            ".",
+            1
+        )[1].lower()
+
+        if extension not in ALLOWED_EXTENSIONS:
+
+            flash(
+                "Upload PNG, JPG, JPEG, or WEBP images only."
+            )
+
+            return redirect(
+                url_for("upload_image")
+            )
+
+        # Save uploaded image with a unique filename.
+
+        unique_name = (
+            f"{uuid.uuid4().hex}.{extension}"
+        )
+
+        image_path = os.path.join(
+            app.config["UPLOAD_FOLDER"],
+            unique_name
+        )
+
+        image.save(image_path)
+
+        # ------------------------------------------
+        # STEP 1: IMAGE QUALITY ASSESSMENT
+        # ------------------------------------------
+
+        try:
+
+            quality_result = assess_image_quality(
+                image_path
+            )
+
+        except Exception as error:
+
+
+========== INSPECTION_HISTORY ==========
+# --------------------------------------------------
+
+@app.route("/processed/<path:filename>")
+@login_required
+def processed_file(filename):
+
+    processed_dir = os.path.join(
+        BASE_DIR,
+        "processed_images"
+    )
+
+    return send_from_directory(
+
+        processed_dir,
+
+        filename
+
+    )
+
+
+@app.route("/inspection-history")
+@login_required
+def inspection_history():
+
+    page = request.args.get("page", 1, type=int)
+
+    pagination = InspectionHistory.query.filter_by(
+        user_id=current_user.id
+    ).order_by(
+        InspectionHistory.inspected_at.desc(),
+        InspectionHistory.id.desc()
+    ).paginate(
+        page=page,
+        per_page=10,
+        error_out=False
+    )
+
+    inspections = pagination.items
+
+    return render_template(
+        "inspection_history.html",
+        inspections=inspections,
+        pagination=pagination
+    )
+# --------------------------------------------------
+# MAINTENANCE PRIORITIZATION WORKFLOW
+# --------------------------------------------------
+
+@app.route("/maintenance-prioritization", methods=["GET", "POST"])
+@login_required
+def maintenance_prioritization():
+
+    if request.method == "POST":
+        action = request.form.get("action", "")
+
+        if action == "create":
+            inspection_id = request.form.get("inspection_id", type=int)
+
+            if not inspection_id:
+                flash("Please select a valid inspection.")
+                return redirect(url_for("maintenance_prioritization"))
+
+            inspection = InspectionHistory.query.filter_by(
+                id=inspection_id,
+                user_id=current_user.id
+            ).first_or_404()
+
+            task = MaintenanceTask.query.filter_by(
+                inspection_id=inspection.id,
+                user_id=current_user.id
+            ).first()
+
+            priority, recommendation = calculate_maintenance_priority(inspection)
+            created_new_task = task is None
+            if task is None:
+                task = MaintenanceTask(
+                    inspection_id=inspection.id,
+                    user_id=current_user.id,
+                    priority=priority,
+                    recommendation=recommendation,
+                    status="Pending"
+                )
+                db.session.add(task)
+            else:
+                task.priority = priority
+                task.recommendation = recommendation
+
+            db.session.commit()
+
+            # Notify the user only when a new High/Critical task is created.
+            if created_new_task and priority in ["High", "Critical"]:
+                create_notification(
+                    current_user.id,
+                    "Maintenance Alert",
+                    f"A {priority} priority maintenance task was created for Inspection #{inspection.id}.",
+                    "Maintenance"
+                )
+
+            flash("Maintenance task created or refreshed successfully.")
+
+        elif action == "update":
+            task_id = request.form.get("task_id", type=int)
+            new_status = request.form.get("status", "")
+            allowed_statuses = {"Pending", "Scheduled", "Completed"}
+
+            if new_status not in allowed_statuses:
+                flash("Please select a valid maintenance status.")
+                return redirect(url_for("maintenance_prioritization"))
+
+            task = MaintenanceTask.query.filter_by(
+                id=task_id,
+                user_id=current_user.id
+            ).first_or_404()
+
+            task.status = new_status
+            task.assigned_to = request.form.get("assigned_to", "").strip() or None
+            task.notes = request.form.get("notes", "").strip() or None
+
+            db.session.commit()
+            flash("Maintenance task updated successfully.")
+
+        else:
+            flash("Invalid maintenance action.")
+
+        return redirect(url_for("maintenance_prioritization"))
+
+    inspections = InspectionHistory.query.filter_by(
+        user_id=current_user.id
+    ).order_by(
+        InspectionHistory.inspected_at.desc(),
+        InspectionHistory.id.desc()
+    ).all()
+
+    tasks = MaintenanceTask.query.filter_by(
+        user_id=current_user.id
+    ).all()
+
+    task_inspection_ids = {task.inspection_id for task in tasks}
+    pending_inspections = [
+        item for item in inspections
+
+========== MAINTENANCE ==========
+    ).order_by(
+        InspectionHistory.inspected_at.desc(),
+        InspectionHistory.id.desc()
+    ).paginate(
+        page=page,
+        per_page=10,
+        error_out=False
+    )
+
+    inspections = pagination.items
+
+    return render_template(
+        "inspection_history.html",
+        inspections=inspections,
+        pagination=pagination
+    )
+# --------------------------------------------------
+# MAINTENANCE PRIORITIZATION WORKFLOW
+# --------------------------------------------------
+
+@app.route("/maintenance-prioritization", methods=["GET", "POST"])
+@login_required
+def maintenance_prioritization():
+
+    if request.method == "POST":
+        action = request.form.get("action", "")
+
+        if action == "create":
+            inspection_id = request.form.get("inspection_id", type=int)
+
+            if not inspection_id:
+                flash("Please select a valid inspection.")
+                return redirect(url_for("maintenance_prioritization"))
+
+            inspection = InspectionHistory.query.filter_by(
+                id=inspection_id,
+                user_id=current_user.id
+            ).first_or_404()
+
+            task = MaintenanceTask.query.filter_by(
+                inspection_id=inspection.id,
+                user_id=current_user.id
+            ).first()
+
+            priority, recommendation = calculate_maintenance_priority(inspection)
+            created_new_task = task is None
+            if task is None:
+                task = MaintenanceTask(
+                    inspection_id=inspection.id,
+                    user_id=current_user.id,
+                    priority=priority,
+                    recommendation=recommendation,
+                    status="Pending"
+                )
+                db.session.add(task)
+            else:
+                task.priority = priority
+                task.recommendation = recommendation
+
+            db.session.commit()
+
+            # Notify the user only when a new High/Critical task is created.
+            if created_new_task and priority in ["High", "Critical"]:
+                create_notification(
+                    current_user.id,
+                    "Maintenance Alert",
+                    f"A {priority} priority maintenance task was created for Inspection #{inspection.id}.",
+                    "Maintenance"
+                )
+
+            flash("Maintenance task created or refreshed successfully.")
+
+        elif action == "update":
+            task_id = request.form.get("task_id", type=int)
+            new_status = request.form.get("status", "")
+            allowed_statuses = {"Pending", "Scheduled", "Completed"}
+
+            if new_status not in allowed_statuses:
+                flash("Please select a valid maintenance status.")
+                return redirect(url_for("maintenance_prioritization"))
+
+            task = MaintenanceTask.query.filter_by(
+                id=task_id,
+                user_id=current_user.id
+            ).first_or_404()
+
+            task.status = new_status
+            task.assigned_to = request.form.get("assigned_to", "").strip() or None
+            task.notes = request.form.get("notes", "").strip() or None
+
+            db.session.commit()
+            flash("Maintenance task updated successfully.")
+
+        else:
+            flash("Invalid maintenance action.")
+
+        return redirect(url_for("maintenance_prioritization"))
+
+    inspections = InspectionHistory.query.filter_by(
+        user_id=current_user.id
+    ).order_by(
+        InspectionHistory.inspected_at.desc(),
+        InspectionHistory.id.desc()
+    ).all()
+
+    tasks = MaintenanceTask.query.filter_by(
+        user_id=current_user.id
+    ).all()
+
+    task_inspection_ids = {task.inspection_id for task in tasks}
+    pending_inspections = [
+        item for item in inspections
+        if item.id not in task_inspection_ids
+    ]
+
+    priority_order = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
+    tasks.sort(key=lambda task: priority_order.get(task.priority, 4))
+
+    return render_template(
+        "maintenance_prioritization.html",
+        inspections=pending_inspections,
+        tasks=tasks,
+        calculate_maintenance_priority=calculate_maintenance_priority
+    )
+
+
+# --------------------------------------------------
+# NOTIFICATIONS
+# --------------------------------------------------
+
+@app.route("/notifications")
+@login_required
+def notifications():
+    user_notifications = Notification.query.filter_by(
+    user_id=current_user.id
+).order_by(
+    Notification.created_at.desc(),
+    Notification.id.desc()
+).limit(50).all()
+
+
+    unread_count = Notification.query.filter_by(
+        user_id=current_user.id,
+        is_read=False
+    ).count()
+
+    return render_template(
+        "notifications.html",
+        notifications=user_notifications,
+        unread_count=unread_count
+    )
+
+
+@app.route("/notifications/read/<int:notification_id>", methods=["POST"])
+@login_required
+def mark_notification_read(notification_id):
+    notification = Notification.query.filter_by(
+        id=notification_id,
+        user_id=current_user.id
+    ).first_or_404()
+
+    notification.is_read = True
+    db.session.commit()
+
+    flash("Notification marked as read.")
+    return redirect(url_for("notifications"))
+
+
+@app.route("/notifications/read-all", methods=["POST"])
+@login_required
+def mark_all_notifications_read():
+    Notification.query.filter_by(
+        user_id=current_user.id,
+        is_read=False
+    ).update(
+        {"is_read": True},
+        synchronize_session=False
+    )
+    db.session.commit()
+
+
+========== INSPECTION_DASHBOARD ==========
+@app.route("/notifications/read-all", methods=["POST"])
+@login_required
+def mark_all_notifications_read():
+    Notification.query.filter_by(
+        user_id=current_user.id,
+        is_read=False
+    ).update(
+        {"is_read": True},
+        synchronize_session=False
+    )
+    db.session.commit()
+
+    flash("All notifications marked as read.")
+    return redirect(url_for("notifications"))
+
+
+# --------------------------------------------------
+# INFRASTRUCTURE INSPECTION DASHBOARD AND ANALYTICS
+# --------------------------------------------------
+
+@app.route("/inspection-dashboard")
+@login_required
+def inspection_dashboard():
+
+    # Get only the logged-in user's inspection records
+    inspections = InspectionHistory.query.filter_by(
+        user_id=current_user.id
+    ).order_by(
+        InspectionHistory.inspected_at.asc(),
+        InspectionHistory.id.asc()
+    ).all()
+
+    total_inspections = len(inspections)
+
+    total_detections = sum(
+        inspection.detection_count or 0
+        for inspection in inspections
+    )
+
+    severity_counts = {
+        "High": 0,
+        "Moderate": 0,
+        "Low": 0
+    }
+
+    status_counts = {
+        "Completed": 0,
+        "Partial": 0
+    }
+
+    damage_categories = {}
+
+    monthly_counts = {}
+
+    coverage_records = []
+
+    available_coverages = []
+
+    class_id_mapping = {
+        0: "Longitudinal Crack",
+        1: "Transverse Crack",
+        2: "Alligator Crack",
+        3: "Pothole"
+    }
+
+    for inspection in inspections:
+
+        # Severity statistics
+        severity = (
+            (inspection.severity or "")
+            .strip()
+            .title()
+        )
+
+        if severity in severity_counts:
+            severity_counts[severity] += 1
+
+        # Analysis status statistics
+        status = inspection.analysis_status or "Partial"
+
+        if status in status_counts:
+            status_counts[status] += 1
+
+        # Monthly inspection trend
+        if inspection.inspected_at:
+
+            month_key = inspection.inspected_at.strftime("%Y-%m")
+
+            month_label = inspection.inspected_at.strftime("%b %Y")
+
+            if month_key not in monthly_counts:
+                monthly_counts[month_key] = {
+                    "label": month_label,
+                    "count": 0
+                }
+
+            monthly_counts[month_key]["count"] += 1
+
+        # Coverage statistics
+        if inspection.coverage_percent is not None:
+
+            available_coverages.append(
+                inspection.coverage_percent
+            )
+
+            coverage_records.append({
+                "label": f"Inspection {inspection.id}",
+                "coverage": round(
+                    inspection.coverage_percent, 2
+                )
+            })
+
+        # Damage category statistics
+        try:
+            detections = json.loads(
+                inspection.detections_json or "[]"
+            )
+        except (ValueError, TypeError):
+            detections = []
+
+        if isinstance(detections, list):
+
+            for detection in detections:
+
+                if isinstance(detection, dict):
+
+                    category = (
+                        detection.get("class_name")
+                        or detection.get("class")
+                        or detection.get("name")
+                        or detection.get("label")
+                    )
+
+                    if not category:
+
+                        class_id = detection.get(
+                            "class_id",
+                            detection.get("class")
+                        )
+
+                        if isinstance(class_id, int):
+                            category = class_id_mapping.get(
+                                class_id,
+                                f"Class {class_id}"
+                            )
+
+                    if not category:
+                        category = "Unknown"
+
+                else:
+                    category = str(detection)
+
+                category = str(category).strip().title()
+
+                damage_categories[category] = (
+                    damage_categories.get(category, 0) + 1
+                )
+
+    # Average coverage
+    average_coverage = (
+
+========== DAMAGE_ANALYTICS ==========
+
+            if isinstance(value, int):
+                return f"Class {value}"
+
+        class_id = detection.get("class_id")
+
+        if isinstance(class_id, int):
+            return f"Class {class_id}"
+
+        return "Unknown"
+
+    if isinstance(detection, str) and detection.strip():
+        return detection.strip().title()
+
+    if isinstance(detection, int):
+        return f"Class {detection}"
+
+    return "Unknown"
+
+
+@app.route("/damage-analytics")
+@login_required
+def damage_analytics():
+
+    # --------------------------------
+    # 1. Calculate summary statistics in database
+    # --------------------------------
+
+    total_inspections, total_detections, average_coverage = (
+        db.session.query(
+            db.func.count(InspectionHistory.id),
+            db.func.coalesce(
+                db.func.sum(InspectionHistory.detection_count), 0
+            ),
+            db.func.avg(InspectionHistory.coverage_percent)
+        ).filter(
+            InspectionHistory.user_id == current_user.id
+        ).one()
+    )
+
+    total_inspections = int(total_inspections or 0)
+    total_detections = int(total_detections or 0)
+    average_coverage = round(float(average_coverage or 0), 2)
+
+    # --------------------------------
+    # 2. Fetch only required analytics columns
+    # --------------------------------
+
+    inspections = db.session.query(
+        InspectionHistory.id,
+        InspectionHistory.inspected_at,
+        InspectionHistory.detection_count,
+        InspectionHistory.severity,
+        InspectionHistory.coverage_percent,
+        InspectionHistory.detections_json
+    ).filter(
+        InspectionHistory.user_id == current_user.id
+    ).order_by(
+        InspectionHistory.inspected_at.asc(),
+        InspectionHistory.id.asc()
+    ).all()
+
+    # --------------------------------
+    # 3. Severity statistics
+    # --------------------------------
+
+    severity_counts = {
+        "High": 0,
+        "Moderate": 0,
+        "Low": 0,
+        "Not Assessed": 0
+    }
+
+    # --------------------------------
+    # 4. Damage category statistics
+    # --------------------------------
+
+    damage_categories = {}
+
+    # --------------------------------
+    # 5. Monthly inspection trend
+    # --------------------------------
+
+    monthly_counts = {}
+
+    # --------------------------------
+    # 6. Coverage statistics
+    # --------------------------------
+
+    coverage_records = []
+
+    for inspection in inspections:
+
+        # Severity
+        severity = (
+            (inspection.severity or "Not Assessed")
+            .strip()
+            .title()
+        )
+
+
+========== MAINTENANCE_DASHBOARD ==========
+            column[0].column_letter
+        ].width = min(max_length + 3, 35)
+
+    # Create Excel file in memory
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    buffer.seek(0)
+
+    return send_file(
+        buffer,
+        as_attachment=True,
+        download_name="InfraScan_Damage_Analytics.xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+
+
+# --------------------------------------------------
+# MAINTENANCE DASHBOARD AND ANALYTICS
+# --------------------------------------------------
+
+@app.route("/maintenance-dashboard")
+@login_required
+def maintenance_dashboard():
+
+    # Get maintenance tasks for logged-in user
+    tasks = MaintenanceTask.query.filter_by(
+        user_id=current_user.id
+    ).order_by(
+        MaintenanceTask.created_at.desc(),
+        MaintenanceTask.id.desc()
+    ).all()
+
+    total_tasks = len(tasks)
+
+    # Calculate task status counts
+    status_counts = {
+        "Pending": sum(
+            1 for task in tasks
+            if task.status == "Pending"
+        ),
+        "Scheduled": sum(
+            1 for task in tasks
+            if task.status == "Scheduled"
+        ),
+        "Completed": sum(
+            1 for task in tasks
+            if task.status == "Completed"
+        )
+    }
+
+    # Calculate priority counts
+    priority_counts = {
+        "Critical": sum(
+            1 for task in tasks
+            if task.priority == "Critical"
+        ),
+        "High": sum(
+            1 for task in tasks
+            if task.priority == "High"
+        ),
+        "Medium": sum(
+            1 for task in tasks
+            if task.priority == "Medium"
+        ),
+        "Low": sum(
+            1 for task in tasks
+            if task.priority == "Low"
+        )
+    }
+
+    # Calculate completion percentage
+    completion_percent = (
+        round(
+            (status_counts["Completed"] / total_tasks) * 100,
+            1
+        )
+        if total_tasks else 0
+    )
+
+    # Fetch all related inspections in one query
+    inspection_ids = [
+        task.inspection_id for task in tasks
+    ]
+
+    inspections = (
+        InspectionHistory.query.filter(
+            InspectionHistory.id.in_(inspection_ids),
+            InspectionHistory.user_id == current_user.id
+        ).all()
+        if inspection_ids else []
+    )
+
+    # Create inspection lookup dictionary
+    inspection_lookup = {
+        inspection.id: inspection
+        for inspection in inspections
+    }
+
+    # Connect each task with its inspection
+    task_rows = [
+        {
+            "task": task,
+            "inspection": inspection_lookup.get(
+                task.inspection_id
+            )
+        }
+        for task in tasks
+    ]
+
+    return render_template(
+        "maintenance_dashboard.html",
+        total_tasks=total_tasks,
+        status_counts=status_counts,
+        priority_counts=priority_counts,
+        completion_percent=completion_percent,
+        task_rows=task_rows
+    )
+
+
+@app.route("/download-inspection-report/<int:inspection_id>")
+
+========== INSPECTION_COMPARISON ==========
+            "This report contains AI-generated inspection results. "
+            "Damage detection, classification, severity and coverage "
+            "are estimates and should be verified through physical "
+            "inspection before maintenance decisions.",
+            styles["Normal"]
+        )
+    )
+
+    # Generate PDF
+    doc.build(story)
+
+    buffer.seek(0)
+
+    return send_file(
+        buffer,
+        as_attachment=True,
+        download_name=f"InfraScan_Inspection_{inspection.id}.pdf",
+        mimetype="application/pdf"
+    )
+
+@app.route("/inspection-comparison", methods=["GET"])
+@login_required
+def inspection_comparison():
+
+    inspections = InspectionHistory.query.filter_by(
+        user_id=current_user.id
+    ).order_by(
+        InspectionHistory.inspected_at.asc(),
+        InspectionHistory.id.asc()
+    ).all()
+
+    older_id = request.args.get("older_id", type=int)
+    newer_id = request.args.get("newer_id", type=int)
+
+    older_inspection = None
+    newer_inspection = None
+
+    if len(inspections) >= 2:
+
+        older_inspection = next(
+            (i for i in inspections if i.id == older_id),
+            inspections[0]
+        )
+
+        newer_inspection = next(
+            (i for i in inspections if i.id == newer_id),
+            inspections[-1]
+        )
+
+        # Prevent comparing the same inspection twice
+        if older_inspection.id == newer_inspection.id:
+            older_inspection = inspections[0]
+            newer_inspection = inspections[-1]
+
+    damage_count_change = None
+    coverage_change = None
+    severity_change = None
+    trend = None
+
+    if older_inspection and newer_inspection:
+
+        damage_count_change = (
+            (newer_inspection.detection_count or 0)
+            - (older_inspection.detection_count or 0)
+        )
+
+        old_coverage = older_inspection.coverage_percent or 0
+        new_coverage = newer_inspection.coverage_percent or 0
+
+        coverage_change = round(
+            new_coverage - old_coverage, 4
+        )
+
+        severity_change = (
+            f"{older_inspection.severity or 'N/A'} ? "
+            f"{newer_inspection.severity or 'N/A'}"
+        )
+
+        if coverage_change > 0.01:
+            trend = "Increased Damage"
+        elif coverage_change < -0.01:
+            trend = "Decreased Damage"
+        else:
+            trend = "No Significant Change"
+
+    return render_template(
+        "inspection_comparison.html",
+        inspections=inspections,
+        older_inspection=older_inspection,
+        newer_inspection=newer_inspection,
+        damage_count_change=damage_count_change,
+        coverage_change=coverage_change,
+        severity_change=severity_change,
+        trend=trend
+    )
+
+# --------------------------------------------------
+# AI MODELS - BACKEND JSON APIs
+# --------------------------------------------------
+

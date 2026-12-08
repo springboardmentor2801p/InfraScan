@@ -1,0 +1,16 @@
+Flask==3.1.3
+Flask-Login
+Flask-SQLAlchemy==3.1.1
+SQLAlchemy==2.1.6
+Werkzeug
+psycopg2-binary
+openpyxl
+reportlab
+numpy
+Pillow
+opencv-python-headless
+scikit-learn
+ultralytics==8.4.187
+matplotlib
+captum
+gunicorn

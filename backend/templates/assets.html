@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan | Asset Management</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body class="assets-page">
+
+    <main class="assets-container">
+
+        <header class="assets-header">
+            <div>
+                <span class="assets-eyebrow">INFRASCAN WORKSPACE</span>
+                <h1>Infrastructure Assets</h1>
+                <p>Manage and monitor registered infrastructure assets.</p>
+            </div>
+
+            <a href="{{ url_for('dashboard') }}"
+               class="assets-back-button">
+                ← Back to Dashboard
+            </a>
+        </header>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="assets-messages">
+                    {% for message in messages %}
+                        <p>{{ message }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <section class="assets-toolbar">
+            <div>
+                <h2>Asset Records</h2>
+                <p>
+                    Logged in as
+                    <strong>{{ current_user.username }}</strong>
+                    <span class="role-label">{{ get_role_label(current_user.role) }}</span>
+                </p>
+            </div>
+
+            {% if current_user.role in ["admin", "infrastructure_manager", "infrastructure_inspector"] %}
+                <a href="{{ url_for('add_asset') }}"
+                   class="add-asset-button">
+                    + Add New Asset
+                </a>
+            {% endif %}
+        </section>
+
+        <section class="assets-table-card">
+
+            <div class="assets-table-wrapper">
+                <table class="assets-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Asset Name</th>
+                            <th>Type</th>
+                            <th>Location</th>
+                            <th>Material &amp; Year</th>
+                            <th>Department</th>
+                            <th>Condition</th>
+                            <th>Inspections</th>
+                            <th>Description</th>
+
+                            {% if current_user.role in ["admin", "infrastructure_manager"] %}
+                                <th>Actions</th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for asset in assets %}
+                            <tr>
+                                <td>#{{ asset.id }}</td>
+                                <td class="asset-name-cell">
+                                    {{ asset.asset_name }}
+                                </td>
+                                <td>{{ asset.asset_type }}</td>
+                                <td>{{ asset.location }}</td>
+                                <td>
+                                    {{ asset.material_type or 'N/A' }}
+                                    {% if asset.construction_year %} ({{ asset.construction_year }}){% endif %}
+                                </td>
+                                <td>
+                                    {{ asset.department or 'N/A' }}
+                                    {% if asset.inspection_frequency %}
+                                        <div style="font-size:11px;color:#64748b;">{{ asset.inspection_frequency }}</div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="condition-label">
+                                        {{ asset.condition }}
+                                    </span>
+                                </td>
+                                <td>{{ inspection_counts.get(asset.id, 0) }}</td>
+                                <td class="asset-description">
+                                    {{ asset.description }}
+                                </td>
+
+                                {% if current_user.role in ["admin", "infrastructure_manager"] %}
+                                    <td>
+                                        <div class="asset-actions">
+
+                                            <a href="{{ url_for('edit_asset', asset_id=asset.id) }}"
+                                               class="edit-asset-button">
+                                                Edit
+                                            </a>
+
+                                            {% if current_user.role == "admin" %}
+                                            <form method="POST"
+                                                  action="{{ url_for('delete_asset', asset_id=asset.id) }}"
+                                                  onsubmit="return confirm('Delete this asset?');">
+
+                                                <button type="submit"
+                                                        class="delete-asset-button">
+                                                    Delete
+                                                </button>
+                                            </form>
+                                            {% endif %}
+
+                                        </div>
+                                    </td>
+                                {% endif %}
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="{% if current_user.role in ['admin', 'infrastructure_manager'] %}10{% else %}9{% endif %}"
+                                    class="empty-assets">
+                                    <div class="empty-assets-icon">▤</div>
+                                    <strong>No Assets Found</strong>
+                                    <p>No infrastructure assets have been registered yet.</p>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <footer class="assets-footer">
+            InfraScan | AI-Powered Infrastructure Assessment
+        </footer>
+
+    </main>
+
+</body>
+</html>

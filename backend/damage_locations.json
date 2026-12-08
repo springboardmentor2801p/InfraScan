@@ -1,0 +1,95 @@
+[
+    {
+        "id": "e84d4f40-405a-428b-a493-0ddb31ea0e72",
+        "filename": "4a48de8d86f847a992f4356c8332b2ed.jpg",
+        "latitude": 14.4143,
+        "longitude": 78.0068,
+        "source": "Manual Entry",
+        "damage_type": "Road damage detected",
+        "severity": "Low",
+        "timestamp": "2026-11-17T23:37:05"
+    },
+    {
+        "id": "3d05d089-8b56-4a49-83b7-e861737eea19",
+        "filename": "9422d5eb831e46d1b408dd3753271b7e.jpg",
+        "latitude": 28.762844,
+        "longitude": 87.275391,
+        "source": "Manual Entry",
+        "damage_type": "Road damage detected",
+        "severity": "Moderate",
+        "timestamp": "2026-11-18T00:15:03"
+    },
+    {
+        "id": "fb1cd2d5-6551-4efc-ad0f-5f04bd7acdcb",
+        "filename": "f5210fd8834642ad8f9335b4f6e9be51.jpg",
+        "latitude": 18.460071,
+        "longitude": 79.628906,
+        "source": "Manual Entry",
+        "damage_type": "Road damage detected",
+        "severity": "High",
+        "timestamp": "2026-11-18T11:46:28"
+    },
+    {
+        "id": "f5ba6578-3afc-492d-ac52-86b86673690b",
+        "filename": "f6e2506304874932ac8946dca6cd9dbb.jpg",
+        "latitude": 32.838058,
+        "longitude": 81.5625,
+        "source": "Manual Entry",
+        "damage_type": "Road damage detected",
+        "severity": "High",
+        "timestamp": "2026-11-18T12:32:20"
+    },
+    {
+        "id": "06380651-0ec5-41b3-a881-63c24480cbf2",
+        "filename": "bd1b4dc695444e208cc6c4e14765f421.jpg",
+        "latitude": 37.09024,
+        "longitude": -95.712891,
+        "source": "Manual Entry",
+        "damage_type": "Road damage detected",
+        "severity": "High",
+        "timestamp": "2026-11-29T13:14:26"
+    },
+    {
+        "id": "20bf8b0f-3949-4f8f-a777-cd0909e530cf",
+        "filename": "c4bef747e82c42c4b6d062a5e43f7763.jpg",
+        "latitude": 37.09024,
+        "longitude": -95.712891,
+        "source": "Manual Entry",
+        "damage_type": "Road damage detected",
+        "severity": "High",
+        "timestamp": "2026-11-29T13:14:29"
+    },
+    {
+        "id": "dfefcdf0-1700-4263-9273-160cc09cd4ad",
+        "user_id": 2,
+        "filename": "881d2943b5f54fa49f8b1e508b1be6fc.jpg",
+        "latitude": 36.2048,
+        "longitude": 138.2529,
+        "source": "Manual Entry",
+        "damage_type": "Road damage detected",
+        "severity": "High",
+        "timestamp": "2026-12-01T19:40:20"
+    },
+    {
+        "id": "9d80364e-481e-4d4a-ae65-adb15b1e548e",
+        "user_id": 3,
+        "filename": "5939ba3197de4cf88358bce454cd4121.jpg",
+        "latitude": 33.725586,
+        "longitude": 135.303375,
+        "source": "Manual Entry",
+        "damage_type": "Road damage detected",
+        "severity": "High",
+        "timestamp": "2026-12-07T14:36:02"
+    },
+    {
+        "id": "e2aa145b-1bc8-4e01-8e1c-7004d1544703",
+        "user_id": 4,
+        "filename": "68ed58b3271e485fa4db046ac663c442.jpg",
+        "latitude": 60.472776,
+        "longitude": 8.433856,
+        "source": "Manual Entry",
+        "damage_type": "Road damage detected",
+        "severity": "High",
+        "timestamp": "2026-12-07T14:45:28"
+    }
+]

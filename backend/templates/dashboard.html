@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraScan | {{ page_title or 'Dashboard' }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        :root {
+            --navy: #10213d;
+            --navy-2: #18345c;
+            --blue: #2563eb;
+            --teal: #14b8a6;
+            --ink: #172b4d;
+            --muted: #738198;
+            --line: #e7edf5;
+            --canvas: #f5f7fb;
+        }
+        * { box-sizing: border-box; }
+
+        /* Keep the sidebar navigation inside the dark left panel even if
+           style.css contains older generic nav rules. */
+        .app-shell { display: grid !important; grid-template-columns: 258px minmax(0, 1fr) !important; align-items: stretch; }
+        .app-shell > .sidebar {
+            grid-column: 1 !important; grid-row: 1 !important;
+            position: sticky !important; top: 0; align-self: start;
+            width: 258px; min-width: 0; height: 100vh; overflow-y: auto;
+            z-index: 20; margin: 0 !important; transform: none !important;
+        }
+        .app-shell > .main-area {
+            grid-column: 2 !important; grid-row: 1 !important;
+            min-width: 0; width: 100%; margin: 0 !important;
+        }
+        .app-shell > .sidebar nav {
+            position: static !important; inset: auto !important;
+            width: 100% !important; max-width: none !important;
+            margin: 0 !important; padding: 0 !important;
+            transform: none !important; float: none !important;
+            background: transparent !important; border: 0 !important;
+            box-shadow: none !important;
+        }
+        .app-shell > .sidebar .nav-list { display: grid !important; grid-template-columns: 1fr !important; }
+        .app-shell > .sidebar .nav-link { width: 100%; white-space: normal; }
+        body { margin: 0; background: var(--canvas); color: var(--ink); font-family: Inter, "DM Sans", Arial, sans-serif; }
+        .app-shell { min-height: 100vh; display: grid; grid-template-columns: 258px minmax(0, 1fr); }
+        .sidebar { background: var(--navy); color: #fff; padding: 26px 16px; display: flex; flex-direction: column; gap: 30px; }
+        .brand-lockup { display: flex; align-items: center; gap: 12px; padding: 0 10px; }
+        .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: linear-gradient(135deg, #2f75ff, #19c7b1); box-shadow: 0 8px 22px #0c142b; }
+        .brand-mark svg { width: 25px; height: 25px; }
+        .brand-name { color: #fff; font-size: 1.15rem; font-weight: 800; letter-spacing: -.04em; }
+        .brand-caption { color: #9db0cb; font-size: .72rem; margin-top: 2px; }
+        .nav-label { color: #7f94b4; font-size: .68rem; letter-spacing: .14em; font-weight: 800; text-transform: uppercase; padding: 0 13px; margin-bottom: 8px; }
+        .nav-list { display: grid; gap: 6px; }
+        .nav-link { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 11px 13px; border-radius: 12px; color: #c0cde0; text-decoration: none; font-size: .91rem; font-weight: 600; transition: .18s ease; }
+        .nav-link svg { width: 19px; height: 19px; flex: 0 0 auto; }
+        .nav-link:hover, .nav-link.active { color: #fff; background: #203d67; }
+        .nav-link.active { box-shadow: inset 3px 0 #38d5c1; }
+        .sidebar-bottom { margin-top: auto; }
+        .secure-note { padding: 14px; border: 1px solid #29466d; background: #152b4c; border-radius: 14px; color: #b7c7dc; font-size: .78rem; }
+        .secure-note strong { color: #fff; display: block; margin-bottom: 4px; }
+        .main-area { min-width: 0; }
+        .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px clamp(18px, 3vw, 38px); background: #fff; border-bottom: 1px solid var(--line); }
+        .crumb { color: var(--muted); font-size: .85rem; }
+        .topbar-right { display: flex; align-items: center; gap: 12px; }
+        .online-pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border-radius: 999px; color: #087f68; background: #e7f8f3; font-size: .76rem; font-weight: 800; }
+        .online-dot { width: 7px; height: 7px; background: #13b981; border-radius: 50%; }
+        .avatar { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #2563eb, #14b8a6); font-weight: 800; }
+        .content { width: min(1320px, 100%); padding: clamp(20px, 3vw, 38px); margin: 0 auto; }
+        .page-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px; }
+        .eyebrow { color: var(--blue); font-size: .73rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; margin-bottom: 9px; }
+        .page-heading h1 { margin: 0; font-size: clamp(1.8rem, 3vw, 2.45rem); letter-spacing: -.055em; line-height: 1.15; }
+        .page-heading p { margin: 9px 0 0; color: var(--muted); }
+        .role-chip { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--line); color: #52627a; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+        .hero-panel { position: relative; overflow: hidden; padding: clamp(24px, 3.5vw, 38px); margin-bottom: 22px; border-radius: 22px; background: linear-gradient(112deg, #122a50 0%, #174b91 63%, #087f8c 125%); color: #fff; box-shadow: 0 18px 42px rgba(20, 57, 111, .15); }
+        .hero-panel:after { content: ""; position: absolute; width: 310px; height: 310px; right: -65px; top: -150px; border: 1px solid rgba(255,255,255,.14); border-radius: 50%; box-shadow: 0 0 0 35px rgba(255,255,255,.035), 0 0 0 70px rgba(255,255,255,.025); pointer-events: none; }
+        .hero-content { position: relative; z-index: 1; max-width: 650px; }
+        .hero-kicker { color: #9df3e5; font-size: .74rem; text-transform: uppercase; letter-spacing: .13em; font-weight: 800; }
+        .hero-panel h2 { color: #fff; font-size: clamp(1.55rem, 3vw, 2.2rem); margin: 10px 0 10px; letter-spacing: -.045em; }
+        .hero-panel p { max-width: 590px; color: #d2e0f2; margin: 0; }
+        .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 23px; }
+        .action-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 43px; padding: 11px 15px; border-radius: 11px; text-decoration: none; font-size: .86rem; font-weight: 800; transition: .18s ease; }
+        .action-primary { background: #fff; color: #174b91; }
+        .action-primary:hover { background: #e9f3ff; transform: translateY(-1px); }
+        .action-glass { color: #fff; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); }
+        .action-glass:hover { background: rgba(255,255,255,.16); }
+        .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 27px 0 14px; }
+        .section-head h2 { margin: 0; font-size: 1.12rem; letter-spacing: -.025em; }
+        .section-head p { margin: 4px 0 0; color: var(--muted); font-size: .84rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
+        .stat-card { min-width: 0; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: 17px; box-shadow: 0 7px 24px rgba(28, 49, 82, .035); }
+        .stat-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .stat-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; }
+        .stat-icon svg { width: 21px; height: 21px; }
+        .icon-blue { color: #2563eb; background: #eaf1ff; }
+        .icon-teal { color: #078b80; background: #e2f8f4; }
+        .icon-purple { color: #7651d6; background: #f0eaff; }
+        .stat-label { margin-top: 18px; color: var(--muted); font-size: .84rem; font-weight: 600; }
+        .stat-value { font-size: 1.5rem; font-weight: 800; letter-spacing: -.04em; margin-top: 4px; }
+        .stat-foot { color: #8996a9; font-size: .76rem; margin-top: 3px; }
+        .lower-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(270px, .75fr); gap: 16px; margin-top: 22px; }
+        .surface-card { min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 17px; padding: 22px; box-shadow: 0 7px 24px rgba(28,49,82,.035); }
+        .dataset-list { display: grid; gap: 12px; margin-top: 17px; }
+        .dataset-item { display: flex; align-items: center; gap: 13px; padding: 13px; background: #fbfcfe; border: 1px solid #edf1f7; border-radius: 13px; }
+        .dataset-icon { width: 40px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; color: #2563eb; background: #eaf1ff; border-radius: 12px; font-size: .77rem; font-weight: 900; }
+        .dataset-info { min-width: 0; flex: 1; }
+        .dataset-info strong { display: block; font-size: .88rem; }
+        .dataset-info span { display: block; color: var(--muted); font-size: .77rem; margin-top: 2px; }
+        .dataset-status { color: #087f68; background: #e7f8f3; padding: 5px 8px; border-radius: 999px; font-size: .69rem; font-weight: 800; white-space: nowrap; }
+        .quick-list { display: grid; gap: 10px; margin-top: 17px; }
+        .quick-link { display: flex; align-items: center; gap: 12px; padding: 13px; border: 1px solid #edf1f7; border-radius: 13px; text-decoration: none; color: var(--ink); transition: .18s ease; }
+        .quick-link:hover { border-color: #bfd2ff; background: #f8faff; transform: translateY(-1px); }
+        .quick-icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; background: #eef4ff; color: var(--blue); flex: 0 0 auto; }
+        .quick-icon svg { width: 19px; height: 19px; }
+        .quick-copy { min-width: 0; flex: 1; }
+        .quick-copy strong { display: block; font-size: .85rem; }
+        .quick-copy span { display: block; font-size: .76rem; color: var(--muted); margin-top: 2px; }
+        .arrow { color: #8b9bb2; font-size: 1.2rem; }
+        .bottom-note { margin-top: 18px; padding: 14px 16px; display: flex; align-items: flex-start; gap: 10px; border: 1px solid #d7e7ff; background: #eff6ff; color: #385b8c; border-radius: 13px; font-size: .8rem; }
+        .bottom-note strong { display: block; color: #244a80; margin-bottom: 2px; }
+        .logout-form { margin: 0; }
+        .logout-button { width: 100%; color: #ffd8df; background: transparent; border: 0; justify-content: flex-start; padding: 11px 13px; border-radius: 12px; font: 600 .9rem inherit; cursor: pointer; display: flex; align-items: center; gap: 12px; }
+        .logout-button:hover { background: #293754; }
+        .logout-button svg { width: 19px; height: 19px; }
+        .footer { color: #94a0b2; font-size: .75rem; padding: 24px 0 0; text-align: center; }
+
+        .app-shell { display: grid !important; grid-template-columns: 258px minmax(0, 1fr) !important; }
+        .sidebar { grid-column: 1 !important; grid-row: 1 !important; width: 258px !important; min-width: 258px !important; height: 100vh; position: sticky !important; top: 0; align-self: start; z-index: 100; gap: 18px !important; }
+        .sidebar nav { position: static !important; width: 100% !important; margin: 0 !important; padding: 0 !important; transform: none !important; background: transparent !important; box-shadow: none !important; }
+        .nav-list { display: grid !important; grid-template-columns: 1fr !important; gap: 6px; }
+        .nav-link { width: 100% !important; white-space: normal; }
+        .main-area { grid-column: 2 !important; grid-row: 1 !important; min-width: 0; margin: 0 !important; }
+
+        /* InfraScan dashboard refresh: visual polish and responsive corrections */
+        :root {
+            --navy: #101d36;
+            --navy-2: #1b355d;
+            --blue: #315fe8;
+            --teal: #12a99a;
+            --ink: #17243b;
+            --muted: #718096;
+            --line: #e6ebf3;
+            --canvas: #f3f6fb;
+        }
+        body {
+            background: radial-gradient(circle at 88% 4%, rgba(49,95,232,.07), transparent 24rem), var(--canvas);
+        }
+        .sidebar { background: linear-gradient(180deg, #101d36 0%, #142947 100%); padding: 28px 17px; }
+        .brand-mark { border-radius: 14px; box-shadow: 0 9px 24px rgba(5, 14, 34, .32); }
+        .nav-link { min-height: 44px; border: 1px solid transparent; }
+        .nav-link:hover { background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.07); }
+        .nav-link.active { background: linear-gradient(100deg, rgba(49,95,232,.30), rgba(18,169,154,.13)); border-color: rgba(116,161,255,.20); box-shadow: inset 3px 0 #42d7c5; }
+        .topbar { min-height: 72px; box-shadow: 0 3px 14px rgba(22, 42, 76, .025); }
+        .avatar { border-radius: 50%; box-shadow: 0 4px 12px rgba(37,99,235,.20); }
+        .content { padding-top: clamp(26px, 3.2vw, 42px); padding-bottom: 42px; }
+        .page-heading { margin-bottom: 27px; }
+        .page-heading h1 { color: #14233c; font-weight: 850; }
+        .hero-panel { min-height: 235px; display: flex; align-items: center; background: radial-gradient(circle at 88% 18%, rgba(73,220,205,.22), transparent 16rem), linear-gradient(112deg, #122440 0%, #1b4d91 62%, #087f88 120%); box-shadow: 0 20px 45px rgba(20, 57, 111, .17); }
+        .hero-panel h2 { max-width: 620px; line-height: 1.16; }
+        .action-btn { min-height: 46px; padding-left: 18px; padding-right: 18px; }
+        .stats-grid { gap: 17px; }
+        .stat-card, .surface-card { border-color: #e5eaf2; box-shadow: 0 8px 26px rgba(25, 43, 73, .045); transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+        .stat-card:hover, .surface-card:hover { border-color: #d5def0; box-shadow: 0 13px 32px rgba(25, 43, 73, .075); transform: translateY(-2px); }
+        .stat-card { padding: 22px; }
+        .stat-value { color: #172b4d; }
+        .dataset-item { background: #fff; border-color: #e9eef6; }
+        .dataset-icon { border-radius: 13px; }
+        .quick-link { background: #fff; }
+        .bottom-note { border-radius: 15px; line-height: 1.55; }
+        .footer { padding-top: 28px; }
+
+        @media (max-width: 1050px) {
+            .app-shell { grid-template-columns: 225px minmax(0, 1fr) !important; }
+            .sidebar { width: 225px !important; min-width: 225px !important; }
+            .lower-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 720px) {
+            .app-shell { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; }
+            .app-shell > .sidebar { grid-column: 1 !important; grid-row: 1 !important; position: relative !important; width: 100% !important; min-width: 0 !important; height: auto !important; overflow: visible; }
+            .app-shell > .main-area { grid-column: 1 !important; grid-row: 2 !important; width: 100%; }
+            .app-shell > .sidebar .nav-list { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+            .sidebar-bottom { display: block; }
+            .secure-note { display: none; }
+            .topbar { min-height: 60px; }
+            .page-heading { gap: 12px; flex-direction: column; align-items: flex-start; }
+            .hero-panel { min-height: 0; padding: 25px 21px; }
+            .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 460px) {
+            .app-shell > .sidebar .nav-list { grid-template-columns: 1fr !important; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .role-chip { white-space: normal; }
+            .hero-actions { align-items: stretch; flex-direction: column; }
+            .action-btn { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="brand-lockup">
+            <div class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                    <path d="M4 18.5V5.5h4.2l3.8 5 3.8-5H20v13h-4v-6.3l-4 4.8-4-4.8v6.3H4Z" stroke="white" stroke-width="1.7" stroke-linejoin="round"/>
+                    <path d="m17.1 3.4 1.2 1.2 2.2-2.2" stroke="#9DF3E5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+            <div>
+                <div class="brand-name">InfraScan</div>
+                <div class="brand-caption">Infrastructure intelligence</div>
+            </div>
+        </div>
+
+        <nav aria-label="Main navigation">
+            <div class="nav-list">
+                {% for item in nav_items %}
+                <a class="nav-link {% if request.endpoint == item.endpoint %}active{% endif %}" href="{{ item.url }}">
+                    <span>
+                        {% if item.icon == 'dashboard' %}▣
+                        {% elif item.icon == 'upload' %}↑
+                        {% elif item.icon == 'assets' %}▤
+                        {% elif item.icon == 'history' %}☰
+                        {% elif item.icon == 'chart' %}📊
+                        {% elif item.icon == 'analytics' %}📈
+                        {% elif item.icon == 'compare' %}⇄
+                        {% elif item.icon == 'maintenance' %}🔧
+                        {% elif item.icon == 'tasks' %}✓
+                        {% elif item.icon == 'map' %}📍
+                        {% elif item.icon == 'notifications' %}🔔
+                        {% elif item.icon == 'users' %}♙
+                        {% elif item.icon == 'system' %}⚙
+                        {% else %}●
+                        {% endif %}
+                    </span>
+                    {{ item.label }}
+                    {% if item.icon == 'notifications' and unread_notifications_count > 0 %}
+                        <span style="margin-left:auto;background:#2563eb;color:#fff;border-radius:999px;padding:2px 7px;font-size:.7rem;">{{ unread_notifications_count }}</span>
+                    {% endif %}
+                </a>
+                {% endfor %}
+            </div>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="nav-label">Account</div>
+            <form class="logout-form" method="POST" action="{{ url_for('logout') }}">
+                <button class="logout-button" type="submit">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+                    Sign out
+                </button>
+            </form>
+            <div class="secure-note">
+                <strong>{{ get_role_label(current_user.role) }}</strong>
+                Secure role-based workspace.
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-area">
+        <header class="topbar">
+            <div class="crumb">Workspace <span aria-hidden="true">/</span> <strong>{{ crumb_label or page_title }}</strong></div>
+            <div class="topbar-right">
+                <span class="online-pill"><span class="online-dot"></span> Workspace active</span>
+                <a href="{{ url_for('profile') }}" class="avatar" style="text-decoration:none;" title="{{ current_user.display_name() }}">
+                    {{ current_user.username[0]|upper }}
+                </a>
+            </div>
+        </header>
+
+        <div class="content">
+            {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                    <div class="flash" role="status">
+                        {% for message in messages %}
+                            <div>{{ message }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <div class="page-heading">
+                <div>
+                    <div class="eyebrow">{{ crumb_label or 'Infrastructure monitoring workspace' }}</div>
+                    <h1>{{ page_title or 'Dashboard' }}</h1>
+                    <p>Welcome back, {{ current_user.display_name() }}. Here is your {{ get_role_label(current_user.role) }} workspace.</p>
+                </div>
+                <div class="role-chip">
+                    <span aria-hidden="true">●</span>
+                    {{ get_role_label(current_user.role) }}
+                </div>
+            </div>
+
+            <section class="hero-panel">
+                <div class="hero-content">
+                    <div class="hero-kicker">{{ hero_kicker }}</div>
+                    <h2>{{ hero_title }}</h2>
+                    <p>{{ hero_subtitle }}</p>
+                    <div class="hero-actions">
+                        <a class="action-btn action-primary" href="{{ primary_cta.url }}">
+                            {{ primary_cta.label }}
+                        </a>
+                        <a class="action-btn action-glass" href="{{ secondary_cta.url }}">
+                            {{ secondary_cta.label }}
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <div class="section-head">
+                <div>
+                    <h2>Workspace overview</h2>
+                    <p>Live metrics and workflow status for your role.</p>
+                </div>
+            </div>
+
+            <section class="stats-grid" aria-label="Workspace statistics">
+                {% for card in kpi_cards %}
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <div class="stat-icon icon-{{ card.icon }}">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5"/></svg>
+                        </div>
+                        <span class="dataset-status">{{ card.badge }}</span>
+                    </div>
+                    <div class="stat-label">{{ card.label }}</div>
+                    <div class="stat-value">{{ card.value }}</div>
+                    <div class="stat-foot">{{ card.foot }}</div>
+                </article>
+                {% endfor %}
+            </section>
+
+            <div class="lower-grid">
+                <section class="surface-card">
+                    {% if dashboard_role == 'infrastructure_inspector' %}
+                        <div class="section-head" style="margin:0">
+                            <div>
+                                <h2>Assigned Inspection Tasks &amp; Recent Reports</h2>
+                                <p>Manage assigned tasks, upload field images, check quality, and track submitted reports.</p>
+                            </div>
+                        </div>
+                        <div class="dataset-list">
+                            {% for task in my_assignments %}
+                            <div class="dataset-item">
+                                <div class="dataset-icon">TASK</div>
+                                <div class="dataset-info">
+                                    <strong>Assigned #{{ task.id }}: {{ task.asset.asset_name if task.asset else task.infrastructure_type }}</strong>
+                                    <span>Priority: {{ task.priority }}{% if task.location_name %} · {{ task.location_name }}{% endif %}{% if task.due_date %} · Due {{ task.due_date.strftime('%d-%m-%Y') }}{% endif %}</span>
+                                </div>
+                                <span class="dataset-status">{{ task.status }}</span>
+                                <a href="{{ url_for('upload_image', assignment_id=task.id) }}" class="quick-link" style="padding:7px 11px;min-height:auto;font-size:.78rem;">Scan</a>
+                            </div>
+                            {% endfor %}
+                            {% for item in recent_inspections %}
+                            <div class="dataset-item">
+                                <div class="dataset-icon">#{{ item.id }}</div>
+                                <div class="dataset-info">
+                                    <strong>{{ item.infrastructure_type or 'Road' }}{% if item.location_name %} · {{ item.location_name }}{% endif %}</strong>
+                                    <span>Severity: {{ item.severity or 'Not Assessed' }} · Detections: {{ item.detection_count or 0 }} · {{ item.inspected_at.strftime('%d-%m-%Y %I:%M %p') if item.inspected_at else '' }}</span>
+                                </div>
+                                <span class="dataset-status">{{ item.workflow_status }}</span>
+                                <a href="{{ url_for('inspection_detail', inspection_id=item.id) }}" class="quick-link" style="padding:7px 11px;min-height:auto;font-size:.78rem;">Open</a>
+                            </div>
+                            {% else %}
+                                {% if not my_assignments %}
+                                <div class="dataset-item">
+                                    <div class="dataset-info">
+                                        <strong>No inspections recorded yet</strong>
+                                        <span>Upload an infrastructure image to run AI crack and damage assessment.</span>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+
+                    {% elif dashboard_role == 'civil_engineer' %}
+                        <div class="section-head" style="margin:0">
+                            <div>
+                                <h2>Inspections Awaiting Engineering Review</h2>
+                                <p>Validate or reject AI findings and provide structural &amp; repair recommendations.</p>
+                            </div>
+                        </div>
+                        <div class="dataset-list">
+                            {% for item in review_queue %}
+                            <div class="dataset-item">
+                                <div class="dataset-icon">#{{ item.id }}</div>
+                                <div class="dataset-info">
+                                    <strong>{{ item.infrastructure_type or 'Road' }}{% if item.location_name %} · {{ item.location_name }}{% endif %}</strong>
+                                    <span>By {{ item.inspector.display_name() if item.inspector else 'Inspector' }} · Severity: {{ item.severity }} · Coverage: {{ '%.2f'|format(item.coverage_percent or 0) }}%</span>
+                                </div>
+                                <span class="dataset-status">{{ item.workflow_status }}</span>
+                                <a href="{{ url_for('inspection_detail', inspection_id=item.id) }}" class="quick-link" style="padding:7px 11px;min-height:auto;font-size:.78rem;">Review</a>
+                            </div>
+                            {% else %}
+                            <div class="dataset-item">
+                                <div class="dataset-info">
+                                    <strong>Review queue is clear</strong>
+                                    <span>All submitted inspections have been reviewed. View all records in Inspection History.</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                    {% elif dashboard_role == 'infrastructure_manager' %}
+                        <div class="section-head" style="margin:0">
+                            <div>
+                                <h2>Workflow Pipeline, Team &amp; Plan Approvals</h2>
+                                <p>Monitor teams, approve maintenance plans, and export management reports.</p>
+                            </div>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                <a href="{{ url_for('download_management_report') }}" class="quick-link" style="padding:6px 10px;min-height:auto;font-size:.76rem;">PDF Report</a>
+                                <a href="{{ url_for('download_management_report_excel') }}" class="quick-link" style="padding:6px 10px;min-height:auto;font-size:.76rem;">Excel Report</a>
+                            </div>
+                        </div>
+                        <div class="dataset-list">
+                            {% for stage, count in workflow_summary.items() %}
+                            <div class="dataset-item">
+                                <div class="dataset-icon">{{ count }}</div>
+                                <div class="dataset-info">
+                                    <strong>{{ stage }}</strong>
+                                    <span>Inspections currently in this workflow stage</span>
+                                </div>
+                                <span class="dataset-status">Active</span>
+                            </div>
+                            {% endfor %}
+                            {% for wo in pending_approvals %}
+                            <div class="dataset-item">
+                                <div class="dataset-icon">WO#{{ wo.id }}</div>
+                                <div class="dataset-info">
+                                    <strong>Approval Needed: Work Order #{{ wo.id }} ({{ wo.priority }})</strong>
+                                    <span>Inspection #{{ wo.inspection_id }} · Est. Cost: ${{ "%.2f"|format(wo.estimated_cost or 0) }}</span>
+                                </div>
+                                <a href="{{ url_for('maintenance_prioritization') }}" class="quick-link" style="padding:7px 11px;min-height:auto;font-size:.78rem;">Review Plan</a>
+                            </div>
+                            {% endfor %}
+                            {% for member in team_summary %}
+                            <div class="dataset-item">
+                                <div class="dataset-icon">{{ member.name[:2]|upper }}</div>
+                                <div class="dataset-info">
+                                    <strong>{{ member.name }} · {{ member.role }}</strong>
+                                    <span>{{ member.detail }}</span>
+                                </div>
+                                <span class="dataset-status">Active</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                    {% elif dashboard_role == 'admin' %}
+                        <div class="section-head" style="margin:0">
+                            <div>
+                                <h2>Role Distribution &amp; Recent Audit Logs</h2>
+                                <p>Registered accounts across all 5 roles and recent platform actions.</p>
+                            </div>
+                        </div>
+                        <div class="dataset-list">
+                            {% for role_name, count in role_counts.items() %}
+                            <div class="dataset-item">
+                                <div class="dataset-icon">{{ count }}</div>
+                                <div class="dataset-info">
+                                    <strong>{{ role_name }}</strong>
+                                    <span>Registered user accounts</span>
+                                </div>
+                                <span class="dataset-status">Active Role</span>
+                            </div>
+                            {% endfor %}
+                            {% for log in recent_logs[:4] %}
+                            <div class="dataset-item">
+                                <div class="dataset-icon">LOG</div>
+                                <div class="dataset-info">
+                                    <strong>{{ log.action }} · {{ log.username }}</strong>
+                                    <span>{{ log.details or log.resource_type }} ({{ log.created_at.strftime('%d-%m-%Y %H:%M') if log.created_at else '' }})</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </section>
+
+                <section class="surface-card">
+                    <div class="section-head" style="margin:0">
+                        <div>
+                            <h2>Quick actions</h2>
+                            <p>Authorized tools for your role.</p>
+                        </div>
+                    </div>
+                    <div class="quick-list">
+                        {% for item in nav_items %}
+                            {% if item.endpoint != request.endpoint %}
+                            <a class="quick-link" href="{{ item.url }}">
+                                <span class="quick-icon">
+                                    {% if item.icon == 'upload' %}↑
+                                    {% elif item.icon == 'assets' %}▤
+                                    {% elif item.icon == 'history' %}☰
+                                    {% elif item.icon == 'chart' %}📊
+                                    {% elif item.icon == 'analytics' %}📈
+                                    {% elif item.icon == 'compare' %}⇄
+                                    {% elif item.icon == 'maintenance' %}🔧
+                                    {% elif item.icon == 'tasks' %}✓
+                                    {% elif item.icon == 'map' %}📍
+                                    {% elif item.icon == 'notifications' %}🔔
+                                    {% elif item.icon == 'users' %}♙
+                                    {% elif item.icon == 'system' %}⚙
+                                    {% else %}●
+                                    {% endif %}
+                                </span>
+                                <span class="quick-copy">
+                                    <strong>{{ item.label }}</strong>
+                                    <span>Open {{ item.label|lower }}</span>
+                                </span>
+                                <span class="arrow">›</span>
+                            </a>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </section>
+            </div>
+
+            <section class="surface-card" style="margin-top:22px;">
+                <div class="section-head" style="margin:0 0 16px;">
+                    <div>
+                        <h2>AI Models &amp; Defect Categories</h2>
+                        <p>Integrated multi-model pipeline and supported civil infrastructure datasets.</p>
+                    </div>
+                </div>
+                <div class="dataset-list">
+                    <div class="dataset-item">
+                        <div class="dataset-icon">SD</div>
+                        <div class="dataset-info">
+                            <strong>SDNET2018 – Concrete Defects</strong>
+                            <span>Cracked concrete deck, pavement and wall surfaces</span>
+                        </div>
+                        <span class="dataset-status">Active</span>
+                    </div>
+                    <div class="dataset-item">
+                        <div class="dataset-icon">RD</div>
+                        <div class="dataset-info">
+                            <strong>RDD2022 – Road &amp; Crack Classification (YOLO11n + ResNet18)</strong>
+                            <span>Longitudinal crack, transverse crack, alligator crack, pothole and surface damage</span>
+                        </div>
+                        <span class="dataset-status">Active</span>
+                    </div>
+                    <div class="dataset-item">
+                        <div class="dataset-icon">C5</div>
+                        <div class="dataset-info">
+                            <strong>CRACK500 – Surface Segmentation (U-Net + Geometry + Explainable AI)</strong>
+                            <span>Pixel-level crack mask, skeleton geometry extraction, Grad-CAM &amp; Captum overlays</span>
+                        </div>
+                        <span class="dataset-status">Active</span>
+                    </div>
+                </div>
+            </section>
+
+            <div class="bottom-note">
+                <span aria-hidden="true">ⓘ</span>
+                <div><strong>AI Assessment Notice</strong>Image-based AI crack detections, segmentation masks, and severity scores assist inspection workflows and should be validated by a qualified Civil Engineer before structural safety decisions.</div>
+            </div>
+            <div class="footer">InfraScan · AI-powered infrastructure assessment · {{ get_role_label(current_user.role) }} Workspace</div>
+        </div>
+    </main>
+</div>
+</body>
+</html>
