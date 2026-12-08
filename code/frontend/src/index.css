@@ -1,0 +1,218 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+  InfraScan design tokens (Realtime Colors 050315-fbfbfe-2f27ce-dedcff-433bff with Inter)
+  Light (white) is default.
+*/
+:root {
+  --radius: 0.75rem;
+
+  /* Brand Tokens */
+  --brand-text: #050315;
+  --brand-bg: #fbfbfe;
+  --brand-primary: #2f27ce;
+  --brand-secondary: #dedcff;
+  --brand-accent: #433bff;
+
+  /* Semantic tokens for shadcn (Light, default) */
+  --background: #fbfbfe;
+  --foreground: #050315;
+  --card: #ffffff;
+  --card-foreground: #050315;
+  --popover: #ffffff;
+  --popover-foreground: #050315;
+  --primary: #2f27ce;
+  --primary-foreground: #fbfbfe;
+  --secondary: #eeeeff;
+  --secondary-foreground: #050315;
+  --accent: #dedcff;
+  --accent-foreground: #050315;
+  --muted: #f4f4fb;
+  --muted-foreground: #55526e;
+  --border: #e2e1f3;
+  --input: #8d8ba8;
+  --ring: #433bff;
+
+  /* Severity / Status Colors */
+  --destructive: #c62828;
+  --destructive-foreground: #fbfbfe;
+  --success: #166534;
+  --success-soft: #e9f6ee;
+  --warning: #92400e;
+  --warning-soft: #fdf1de;
+  --danger-soft: #fdeaea;
+  --critical: #7f1d1d;
+  --critical-soft: #f9d6d6;
+
+  /* Sidebar */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #050315;
+  --sidebar-primary: #2f27ce;
+  --sidebar-primary-foreground: #fbfbfe;
+  --sidebar-accent: #eeeeff;
+  --sidebar-accent-foreground: #2f27ce;
+  --sidebar-border: #e2e1f3;
+  --sidebar-ring: #433bff;
+
+  --input-addon-foreground: #55526e;
+}
+
+.dark {
+  --brand-text: #f4f4f5;
+  --brand-bg: #09090b;
+  --brand-primary: #f4f4f5;
+  --brand-secondary: #18181b;
+  --brand-accent: #27272a;
+
+  --background: #09090b;
+  --foreground: #f4f4f5;
+  --card: #121214;
+  --card-foreground: #f4f4f5;
+  --popover: #121214;
+  --popover-foreground: #f4f4f5;
+  --primary: #f4f4f5;
+  --primary-foreground: #09090b;
+  --secondary: #18181b;
+  --secondary-foreground: #f4f4f5;
+  --accent: #27272a;
+  --accent-foreground: #f4f4f5;
+  --muted: #18181b;
+  --muted-foreground: #a1a1aa;
+  --border: #27272a;
+  --input: #3f3f46;
+  --ring: #71717a;
+
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --success: #22c55e;
+  --success-soft: #0e2014;
+  --warning: #f59e0b;
+  --warning-soft: #231908;
+  --danger-soft: #271212;
+  --critical: #ef4444;
+  --critical-soft: #2d0e0e;
+
+  --sidebar: #0c0c0e;
+  --sidebar-foreground: #a1a1aa;
+  --sidebar-primary: #f4f4f5;
+  --sidebar-primary-foreground: #09090b;
+  --sidebar-accent: #18181b;
+  --sidebar-accent-foreground: #f4f4f5;
+  --sidebar-border: #27272a;
+  --sidebar-ring: #71717a;
+
+  --input-addon-foreground: #a1a1aa;
+}
+
+@theme inline {
+  --color-brand-text: var(--brand-text);
+  --color-brand-bg: var(--brand-bg);
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-secondary: var(--brand-secondary);
+  --color-brand-accent: var(--brand-accent);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger-soft: var(--danger-soft);
+  --color-critical: var(--critical);
+  --color-critical-soft: var(--critical-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-input-addon-foreground: var(--input-addon-foreground);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+}
+
+/* Status badges used across the inspection workflow */
+@utility badge-soft {
+  @apply inline-flex items-center justify-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-3;
+}
+
+/* Concrete-texture canvas used in image-analysis mocks */
+@utility surface-canvas {
+  background:
+    radial-gradient(ellipse 90% 60% at 30% 20%, rgba(255, 255, 255, 0.28), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 75% 80%, rgba(255, 255, 255, 0.18), transparent 50%),
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.02) 0 2px, transparent 2px 4px);
+}
+
+/* Astrix dotted canvas background */
+@utility pipeline-dots {
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Leaflet GIS Tile & Container Rules */
+.leaflet-container {
+  width: 100% !important;
+  height: 100% !important;
+  background-color: #f1f5f9 !important;
+  z-index: 0;
+  outline: none;
+}
+.dark .leaflet-container {
+  background-color: #09090b !important;
+}
+.leaflet-tile {
+  visibility: inherit !important;
+  opacity: 1 !important;
+}
+.leaflet-pane {
+  z-index: 400;
+}
+.leaflet-tile-pane {
+  z-index: 200;
+}
+.leaflet-marker-pane {
+  z-index: 600;
+}
+.leaflet-popup-pane {
+  z-index: 700;
+}

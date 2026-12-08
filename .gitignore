@@ -1,0 +1,42 @@
+# Environments & secrets
+.env
+.env.local
+*.env
+.venv/
+venv/
+env/
+
+# Dependencies & builds
+node_modules/
+dist/
+
+# Python caches & test artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# Model weights & binaries (exceed GitHub size limits; hosted separately)
+*.pth
+*.pt
+*.onnx
+
+# Dynamic runtime storage & uploads
+code/storage/
+code/apps/api/storage/
+code/apps/api/uploads/reports/
+
+# Local & test databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# OS files
+.DS_Store
+Thumbs.db
