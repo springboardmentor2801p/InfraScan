@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: infrascan-civil-ai
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn Milestone_4.api_integration.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/telemetry/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: PYTHONPATH
+        value: .
