@@ -1,0 +1,64 @@
+{
+  "timestamp": "2026-10-28T15:42:01.452217+00:00",
+  "model_architecture": "YOLOv8n (nano, 5 classes, pretrained transfer learning)",
+  "model_key": "rdd2022_yolov8n_v2_finetuned",
+  "checkpoint_file": "rdd2022_yolov8n_v2_finetuned.pt",
+  "checkpoint_path": "D:\\InfraScan\\backend\\app\\ai\\weights\\rdd2022_yolov8n_v2_finetuned.pt",
+  "random_seed": 42,
+  "base_weights": "yolov8n_coco_pretrained.pt",
+  "evaluation_split": "val",
+  "evaluation_samples": 500,
+  "training_configuration": {
+    "epochs": 3,
+    "batch_size": 16,
+    "image_size": 512,
+    "training_samples": 2500,
+    "validation_samples": 500,
+    "duration_seconds": 2105.28,
+    "duration_minutes": 35.09
+  },
+  "evaluation_metrics": {
+    "precision": 0.2372,
+    "recall": 0.2696,
+    "mAP50": 0.1856,
+    "mAP50_95": 0.0782,
+    "per_class": {
+      "Longitudinal Crack (D00)": {
+        "precision": 0.2632,
+        "recall": 0.2201,
+        "mAP50": 0.1484,
+        "mAP50_95": 0.0559
+      },
+      "Transverse Crack (D10)": {
+        "precision": 0.2488,
+        "recall": 0.1325,
+        "mAP50": 0.1162,
+        "mAP50_95": 0.0354
+      },
+      "Alligator Crack (D20)": {
+        "precision": 0.2913,
+        "recall": 0.2905,
+        "mAP50": 0.2167,
+        "mAP50_95": 0.0855
+      },
+      "Other Corruption (D44)": {
+        "precision": 0.2156,
+        "recall": 0.5573,
+        "mAP50": 0.3645,
+        "mAP50_95": 0.1893
+      },
+      "Pothole (D40)": {
+        "precision": 0.1672,
+        "recall": 0.1478,
+        "mAP50": 0.0824,
+        "mAP50_95": 0.0251
+      }
+    },
+    "speed_per_image_ms": {
+      "preprocess": 0.81,
+      "inference": 45.27,
+      "loss": 0.0,
+      "postprocess": 1.98
+    }
+  }
+}

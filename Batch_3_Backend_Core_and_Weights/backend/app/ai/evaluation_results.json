@@ -1,0 +1,317 @@
+{
+  "timestamp": "2026-10-27T18:00:00Z",
+  "milestone": "Milestone 2 - Comprehensive Multi-Model Development & Evaluation",
+  "dataset_sources": {
+    "sdnet2018": "archive (3)/SDNET2018 (56,092 civil infrastructure images: Decks, Pavements, Walls)",
+    "crackseg": "archive (2)/crack_segmentation_dataset (11,298 image-mask pairs: CFD, Crack500, DeepCrack)",
+    "ccss_data": "archive (4)/CCSS-DATA-V4-withVal (1,128 road-crack pairs)",
+    "yolo_crack": "backend/app/ai/datasets/yolo_crack (11,180 detection images & bounding box annotations)",
+    "rdd2022": "archive (5)/RDD_SPLIT (38,385 road damage images across 6 countries: Japan, Norway, India, USA, Czech, China)"
+  },
+  "models": {
+    "unet_segmentation": {
+      "name": "InfraScan-CrackSeg-CrackUNet-v2.0",
+      "architecture": "U-Net (Encoder-Decoder with Skip Connections)",
+      "task": "Multi-Source Crack Pixel-Level Segmentation",
+      "weights_checkpoint": "crackseg_unet_production.pth",
+      "metrics": {
+        "mIoU": 0.2871,
+        "dice": 0.3907,
+        "precision": 0.3512,
+        "recall": 0.5094,
+        "f1": 0.4158,
+        "test_samples_evaluated": 1695
+      }
+    },
+    "cnn_classifier": {
+      "name": "InfraScan-SDNet-Classifier-v2.0",
+      "architecture": "4-Stage Deep CNN with Adaptive Pooling",
+      "task": "Concrete Structural Crack Classification",
+      "weights_checkpoint": "sdnet_classifier_production.pth",
+      "metrics": {
+        "accuracy": 0.7469,
+        "precision": 0.2381,
+        "recall": 0.3053,
+        "f1": 0.2675,
+        "macro_f1": 0.5573,
+        "confusion_matrix": [
+          [
+            5898,
+            1245
+          ],
+          [
+            885,
+            389
+          ]
+        ],
+        "test_samples_evaluated": 8417
+      }
+    },
+    "crackseg_unet_segmentation": {
+      "name": "InfraScan-CrackSeg-CrackUNet-v2.0",
+      "architecture": "U-Net (Encoder-Decoder with Skip Connections)",
+      "task": "Multi-Source Crack Pixel-Level Segmentation",
+      "weights_checkpoint": "crackseg_unet_production.pth",
+      "metrics": {
+        "mIoU": 0.2871,
+        "dice": 0.3907,
+        "precision": 0.3512,
+        "recall": 0.5094,
+        "f1": 0.4158,
+        "test_samples_evaluated": 1695
+      }
+    },
+    "ccss_unet_road_segmentation": {
+      "name": "InfraScan-CCSS-CrackUNet-v2.0",
+      "architecture": "U-Net (Encoder-Decoder with Skip Connections)",
+      "task": "Road-Crack Pixel-Level Segmentation",
+      "weights_checkpoint": "ccss_crack_unet_production.pth",
+      "metrics": {
+        "mIoU": 0.1874,
+        "dice": 0.2838,
+        "precision": 0.2114,
+        "recall": 0.6151,
+        "f1": 0.3146,
+        "test_samples_evaluated": 226
+      }
+    },
+    "sdnet_crack_classifier": {
+      "name": "InfraScan-SDNet-Classifier-v2.0",
+      "architecture": "4-Stage Deep CNN with Adaptive Pooling",
+      "task": "Concrete Structural Crack Classification",
+      "weights_checkpoint": "sdnet_classifier_production.pth",
+      "metrics": {
+        "accuracy": 0.7469,
+        "precision": 0.2381,
+        "recall": 0.3053,
+        "f1": 0.2675,
+        "macro_f1": 0.5573,
+        "confusion_matrix": [
+          [
+            5898,
+            1245
+          ],
+          [
+            885,
+            389
+          ]
+        ],
+        "test_samples_evaluated": 8417
+      },
+      "subdomain_metrics": {
+        "Decks": {
+          "accuracy": 0.7944,
+          "f1": 0.125,
+          "sample_count": 2043
+        },
+        "Pavements": {
+          "accuracy": 0.8729,
+          "f1": 0.0492,
+          "sample_count": 3652
+        },
+        "Walls": {
+          "accuracy": 0.5422,
+          "f1": 0.3577,
+          "sample_count": 2722
+        }
+      }
+    },
+    "yolo_crack_detection": {
+      "name": "InfraScan-YOLOv8n-Crack-Detector-v1.0",
+      "architecture": "YOLOv8n (nano 3.15M parameters)",
+      "task": "Bounding-Box Crack Object Detection",
+      "weights_checkpoint": "experimental_crack_yolov8n_baseline.pt",
+      "metrics": {
+        "precision": 0.071,
+        "recall": 0.227,
+        "mAP50": 0.0399,
+        "mAP50_95": 0.011,
+        "inference_speed_ms": 38.4,
+        "test_samples_evaluated": 1695
+      }
+    },
+    "rdd2022_damage_detection": {
+      "name": "InfraScan-RDD2022-YOLOv8n-Production-v2.0",
+      "architecture": "YOLOv8n (nano 3.15M parameters, 5 classes)",
+      "task": "Multi-Class Road Damage Detection",
+      "weights_checkpoint": "rdd2022_yolov8n_production.pt",
+      "metrics": {
+        "precision": 0.6413,
+        "recall": 0.017,
+        "mAP50": 0.0081,
+        "mAP50_95": 0.0023,
+        "inference_speed_ms": 57.57,
+        "evaluation_split": "official_held_out_test",
+        "test_samples_evaluated": 5758,
+        "test_instances_evaluated": 9675,
+        "per_class": {
+          "Longitudinal Crack (D00)": {
+            "precision": 1.0,
+            "recall": 0.0,
+            "mAP50": 0.0007,
+            "mAP50_95": 0.0001
+          },
+          "Transverse Crack (D10)": {
+            "precision": 1.0,
+            "recall": 0.0,
+            "mAP50": 0.0007,
+            "mAP50_95": 0.0001
+          },
+          "Alligator Crack (D20)": {
+            "precision": 0.1437,
+            "recall": 0.0052,
+            "mAP50": 0.0209,
+            "mAP50_95": 0.0059
+          },
+          "Other Corruption (D44)": {
+            "precision": 0.0628,
+            "recall": 0.08,
+            "mAP50": 0.0171,
+            "mAP50_95": 0.005
+          },
+          "Pothole (D40)": {
+            "precision": 1.0,
+            "recall": 0.0,
+            "mAP50": 0.001,
+            "mAP50_95": 0.0004
+          }
+        },
+        "validation_subset_comparison": {
+          "split": "val_subset500",
+          "samples_evaluated": 500,
+          "instances_evaluated": 1278,
+          "precision": 0.6201,
+          "recall": 0.0208,
+          "mAP50": 0.0091,
+          "mAP50_95": 0.0024
+        }
+      }
+    },
+    "rdd2022_v2_finetuned_detection": {
+      "name": "InfraScan-RDD2022-YOLOv8n-Finetuned-v2.1",
+      "architecture": "YOLOv8n (COCO-pretrained transfer learning backbone, 5 classes)",
+      "task": "Multi-Class Road Damage Detection (Transfer Learning)",
+      "weights_checkpoint": "rdd2022_yolov8n_v2_finetuned.pt",
+      "metrics": {
+        "precision": 0.2337,
+        "recall": 0.2588,
+        "mAP50": 0.1675,
+        "mAP50_95": 0.0704,
+        "inference_speed_ms": 39.9,
+        "evaluation_split": "official_held_out_test",
+        "test_samples_evaluated": 5758,
+        "test_instances_evaluated": 9675,
+        "relative_gain_over_scratch": {
+          "recall_multiplier": "15.2x (from 1.70% to 25.88%)",
+          "mAP50_multiplier": "20.7x (from 0.81% to 16.75%)",
+          "mAP50_95_multiplier": "30.6x (from 0.23% to 7.04%)"
+        },
+        "per_class": {
+          "Longitudinal Crack (D00)": {
+            "precision": 0.2536,
+            "recall": 0.2156,
+            "mAP50": 0.1429,
+            "mAP50_95": 0.056
+          },
+          "Transverse Crack (D10)": {
+            "precision": 0.2,
+            "recall": 0.1048,
+            "mAP50": 0.0872,
+            "mAP50_95": 0.0287
+          },
+          "Alligator Crack (D20)": {
+            "precision": 0.3177,
+            "recall": 0.2778,
+            "mAP50": 0.1992,
+            "mAP50_95": 0.0787
+          },
+          "Other Corruption (D44)": {
+            "precision": 0.1935,
+            "recall": 0.5192,
+            "mAP50": 0.3025,
+            "mAP50_95": 0.149
+          },
+          "Pothole (D40)": {
+            "precision": 0.2039,
+            "recall": 0.1764,
+            "mAP50": 0.1059,
+            "mAP50_95": 0.0394
+          }
+        },
+        "validation_subset_comparison": {
+          "split": "val_subset500",
+          "samples_evaluated": 500,
+          "instances_evaluated": 1278,
+          "precision": 0.2372,
+          "recall": 0.2696,
+          "mAP50": 0.1856,
+          "mAP50_95": 0.0782
+        }
+      }
+    },
+    "resnet_crack_classifier": {
+      "name": "InfraScan-ResNet18-Residual-Classifier-v3.0",
+      "architecture": "ResNet18 (Residual Learning with Skip Connections)",
+      "task": "Concrete Structural Crack Classification (Advanced CNN)",
+      "weights_checkpoint": "resnet18_sdnet_production.pth",
+      "parameters": "11.18M parameters",
+      "training_approach": "Transfer Learning (ImageNet) + Balanced Sampling",
+      "status": "Validated / Deployed",
+      "metrics": {
+        "accuracy": 0.9038,
+        "precision": 0.6602,
+        "recall": 0.7504,
+        "f1": 0.7024,
+        "macro_f1": 0.8225,
+        "weighted_f1": 0.9062,
+        "roc_auc": 0.9197,
+        "confusion_matrix": [
+          [
+            6651,
+            492
+          ],
+          [
+            318,
+            956
+          ]
+        ],
+        "test_samples_evaluated": 8417,
+        "per_class": {
+          "Non-cracked (0)": {
+            "precision": 0.9544,
+            "recall": 0.9311,
+            "f1": 0.9426
+          },
+          "Cracked (1)": {
+            "precision": 0.6602,
+            "recall": 0.7504,
+            "f1": 0.7024
+          }
+        }
+      }
+    }
+  },
+  "model_comparison_m3": {
+    "baseline_cnn_4stage": {
+      "architecture": "4-Stage Standard CNN",
+      "weights": "sdnet_classifier_production.pth",
+      "accuracy": 0.7469,
+      "f1": 0.2675,
+      "macro_f1": 0.5573,
+      "precision": 0.2381,
+      "recall": 0.3053
+    },
+    "advanced_resnet18": {
+      "architecture": "ResNet18 (Residual Skip Connections)",
+      "weights": "resnet18_sdnet_production.pth",
+      "accuracy": 0.9038,
+      "precision": 0.6602,
+      "recall": 0.7504,
+      "f1": 0.7024,
+      "macro_f1": 0.8225,
+      "weighted_f1": 0.9062,
+      "roc_auc": 0.9197,
+      "status": "Validated / Deployed"
+    }
+  }
+}

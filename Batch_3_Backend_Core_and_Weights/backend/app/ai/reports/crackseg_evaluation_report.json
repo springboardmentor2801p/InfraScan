@@ -1,0 +1,75 @@
+{
+  "dataset_name": "CrackSeg-Multi-Source-Crack-Segmentation",
+  "dataset_root": "C:\\Users\\kande\\Downloads\\archive (2)\\crack_segmentation_dataset",
+  "manifest_path": "C:\\Users\\kande\\Downloads\\infrascan\\docs\\milestone1_pipeline\\manifests\\crackseg_audit_and_split_manifest.csv",
+  "architecture": "CrackUNet (Encoder-Decoder with Skip Connections)",
+  "parameter_count": 482737,
+  "training_device": "cpu",
+  "timestamp": "2026-10-23T04:05:22Z",
+  "hyperparameters": {
+    "epochs": 3,
+    "batch_size": 16,
+    "learning_rate": 0.001,
+    "training_samples_used": 1500,
+    "loss_function": "Hybrid DiceBCELoss (0.5 BCE + 0.5 Dice)",
+    "optimizer": "AdamW",
+    "image_size": [
+      256,
+      256
+    ],
+    "binarization_threshold": 128
+  },
+  "split_counts": {
+    "full_clean_train": 8063,
+    "training_samples_trained": 1500,
+    "validation": 1422,
+    "test": 1695,
+    "excluded_leaked_copies": 118
+  },
+  "training_history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6838,
+      "val_loss": 0.6774,
+      "val_mIoU": 0.1881,
+      "val_dice": 0.2582,
+      "val_f1": 0.3202,
+      "lr": 0.001,
+      "duration_seconds": 319.8
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.5501,
+      "val_loss": 0.5164,
+      "val_mIoU": 0.2666,
+      "val_dice": 0.3686,
+      "val_f1": 0.3947,
+      "lr": 0.001,
+      "duration_seconds": 322.7
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4526,
+      "val_loss": 0.4343,
+      "val_mIoU": 0.2857,
+      "val_dice": 0.3907,
+      "val_f1": 0.4196,
+      "lr": 0.001,
+      "duration_seconds": 324.3
+    }
+  ],
+  "best_validation_metrics": {
+    "best_val_dice": 0.3907,
+    "best_checkpoint": "crackseg_unet_production.pth"
+  },
+  "final_test_metrics": {
+    "loss": 0.4365,
+    "mIoU": 0.2871,
+    "dice": 0.3907,
+    "precision": 0.3512,
+    "recall": 0.5094,
+    "f1": 0.4158,
+    "sample_count": 1695
+  },
+  "training_time_seconds": 966.79
+}

@@ -1,0 +1,58 @@
+{
+  "timestamp": "2026-10-28T13:51:57.715997+00:00",
+  "model_architecture": "YOLOv8n (5 damage classes)",
+  "model_key": "rdd2022_yolov8n_detector",
+  "checkpoint_file": "rdd2022_yolov8n_production.pt",
+  "evaluation_split": "test",
+  "classes": {
+    "0": "Longitudinal Crack (D00)",
+    "1": "Transverse Crack (D10)",
+    "2": "Alligator Crack (D20)",
+    "3": "Other Corruption (D44)",
+    "4": "Pothole (D40)"
+  },
+  "evaluation_metrics": {
+    "precision": 0.6413,
+    "recall": 0.017,
+    "mAP50": 0.0081,
+    "mAP50_95": 0.0023,
+    "per_class": {
+      "Longitudinal Crack (D00)": {
+        "precision": 1.0,
+        "recall": 0.0,
+        "mAP50": 0.0007,
+        "mAP50_95": 0.0001
+      },
+      "Transverse Crack (D10)": {
+        "precision": 1.0,
+        "recall": 0.0,
+        "mAP50": 0.0007,
+        "mAP50_95": 0.0001
+      },
+      "Alligator Crack (D20)": {
+        "precision": 0.1437,
+        "recall": 0.0052,
+        "mAP50": 0.0209,
+        "mAP50_95": 0.0059
+      },
+      "Other Corruption (D44)": {
+        "precision": 0.0628,
+        "recall": 0.08,
+        "mAP50": 0.0171,
+        "mAP50_95": 0.005
+      },
+      "Pothole (D40)": {
+        "precision": 1.0,
+        "recall": 0.0,
+        "mAP50": 0.001,
+        "mAP50_95": 0.0004
+      }
+    },
+    "speed_per_image_ms": {
+      "preprocess": 0.96,
+      "inference": 57.57,
+      "loss": 0.0,
+      "postprocess": 4.49
+    }
+  }
+}

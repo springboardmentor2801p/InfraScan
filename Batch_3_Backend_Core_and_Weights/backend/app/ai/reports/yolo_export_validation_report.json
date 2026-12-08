@@ -1,0 +1,85 @@
+{
+  "timestamp": "2026-10-23T10:41:17Z",
+  "stage": "Stage 3 - Reproducible Mask-to-YOLO Annotation Export and Validation",
+  "dataset_name": "InfraScan-CrackSeg-YOLO",
+  "annotation_nature": "Contour-Derived Synthetic Bounding Boxes (Experimental Baseline)",
+  "source_manifest": "C:\\Users\\kande\\Downloads\\infrascan\\docs\\milestone1_pipeline\\manifests\\crackseg_yolo_audit_manifest.csv",
+  "source_dataset_root": "C:\\Users\\kande\\Downloads\\archive (2)\\crack_segmentation_dataset",
+  "yolo_dataset_root": "C:\\Users\\kande\\Downloads\\infrascan\\backend\\app\\ai\\datasets\\yolo_crack",
+  "yaml_config_path": "C:\\Users\\kande\\Downloads\\infrascan\\backend\\app\\ai\\datasets\\yolo_crack\\crack_yolo.yaml",
+  "export_parameters": {
+    "threshold_t": 128,
+    "min_component_area_px": 30,
+    "class_id": 0,
+    "class_name": "crack"
+  },
+  "split_counts": {
+    "train": {
+      "total": 8113,
+      "positive": 6928,
+      "negative": 1185,
+      "boxes": 13975,
+      "images_linked": 8113,
+      "labels_written": 8113
+    },
+    "val": {
+      "total": 1372,
+      "positive": 1178,
+      "negative": 194,
+      "boxes": 2341,
+      "images_linked": 1372,
+      "labels_written": 1372
+    },
+    "test": {
+      "total": 1695,
+      "positive": 1443,
+      "negative": 252,
+      "boxes": 2859,
+      "images_linked": 1695,
+      "labels_written": 1695
+    }
+  },
+  "coordinate_bounds_audit": {
+    "total_boxes_audited": 19175,
+    "xc_range": [
+      0.002232,
+      0.996652
+    ],
+    "yc_range": [
+      0.002232,
+      0.996652
+    ],
+    "w_range": [
+      0.004464,
+      1.0
+    ],
+    "h_range": [
+      0.004464,
+      1.0
+    ],
+    "out_of_bounds_count": 0,
+    "non_finite_count": 0,
+    "coordinates_valid": true
+  },
+  "hash_isolation_audit": {
+    "train_val_overlap": 0,
+    "train_test_overlap": 0,
+    "val_test_overlap": 0,
+    "test_isolation_verified": true
+  },
+  "file_integrity_audit": {
+    "missing_file_errors": 0,
+    "error_details": []
+  },
+  "visual_checks_generated": [
+    "CFD",
+    "CRACK500",
+    "DeepCrack",
+    "Eugen",
+    "forest",
+    "GAPS384",
+    "Rissbilder",
+    "Sylvie",
+    "Volker"
+  ]
+}

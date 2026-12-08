@@ -1,0 +1,23 @@
+{
+  "SDNET2018": {
+    "root_path": "C:\\Users\\kande\\Downloads\\archive (3)",
+    "native_yolo_txt_count": 0,
+    "pascal_voc_xml_count": 0,
+    "coco_json_count": 0,
+    "native_bboxes_present": false
+  },
+  "CrackSeg": {
+    "root_path": "C:\\Users\\kande\\Downloads\\archive (2)\\crack_segmentation_dataset",
+    "native_yolo_txt_count": 0,
+    "pascal_voc_xml_count": 0,
+    "coco_json_count": 0,
+    "native_bboxes_present": false
+  },
+  "CCSS-DATA": {
+    "root_path": "C:\\Users\\kande\\Downloads\\archive (4)\\CCSS-DATA-V4-withVal\\benchmarkingDatasets",
+    "native_yolo_txt_count": 0,
+    "pascal_voc_xml_count": 0,
+    "coco_json_count": 0,
+    "native_bboxes_present": false
+  }
+}

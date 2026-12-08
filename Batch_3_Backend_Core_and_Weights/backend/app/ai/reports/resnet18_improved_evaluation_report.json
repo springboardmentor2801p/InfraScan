@@ -1,0 +1,138 @@
+{
+  "timestamp": "2026-11-17T07:12:07Z",
+  "model_architecture": "ResNet18 (Residual Learning with Skip Connections)",
+  "task": "Concrete Structural Crack Classification (Advanced AI)",
+  "weights_saved": "resnet18_sdnet_improved.pth",
+  "production_synced": true,
+  "dataset": "SDNET2018 Multi-Domain (Decks, Pavements, Walls)",
+  "training_configuration": {
+    "epochs": 5,
+    "best_epoch": 5,
+    "samples_per_epoch": 2560,
+    "batch_size": 32,
+    "sampler": "WeightedRandomSampler (50/50 Class-Balanced)",
+    "optimizer": "AdamW (backbone=1e-4, head=1e-3)",
+    "loss_function": "CrossEntropyLoss (unweighted balanced)",
+    "augmentations": "SynchronizedPairAugmentor (flips, rotations, jitter, blur)"
+  },
+  "test_evaluation_metrics": {
+    "loss": 0.2723,
+    "accuracy": 0.9038,
+    "precision": 0.6602,
+    "recall": 0.7504,
+    "f1": 0.7024,
+    "macro_f1": 0.8225,
+    "weighted_f1": 0.9062,
+    "roc_auc": 0.9197,
+    "confusion_matrix": [
+      [
+        6651,
+        492
+      ],
+      [
+        318,
+        956
+      ]
+    ],
+    "per_class": {
+      "Non-cracked (0)": {
+        "precision": 0.9544,
+        "recall": 0.9311,
+        "f1": 0.9426
+      },
+      "Cracked (1)": {
+        "precision": 0.6602,
+        "recall": 0.7504,
+        "f1": 0.7024
+      }
+    },
+    "sample_count": 8417
+  },
+  "training_history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5381,
+      "val_loss": 0.4123,
+      "val_accuracy": 0.822,
+      "val_precision": 0.8676,
+      "val_recall": 0.76,
+      "val_f1": 0.8102,
+      "val_macro_f1": 0.8213,
+      "val_weighted_f1": 0.8213,
+      "val_roc_auc": 0.8898,
+      "duration_seconds": 176.65
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.4331,
+      "val_loss": 0.4071,
+      "val_accuracy": 0.808,
+      "val_precision": 0.8105,
+      "val_recall": 0.804,
+      "val_f1": 0.8072,
+      "val_macro_f1": 0.808,
+      "val_weighted_f1": 0.808,
+      "val_roc_auc": 0.8903,
+      "duration_seconds": 136.65
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4229,
+      "val_loss": 0.3862,
+      "val_accuracy": 0.83,
+      "val_precision": 0.9297,
+      "val_recall": 0.714,
+      "val_f1": 0.8077,
+      "val_macro_f1": 0.8277,
+      "val_weighted_f1": 0.8277,
+      "val_roc_auc": 0.9142,
+      "duration_seconds": 137.71
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.4191,
+      "val_loss": 0.3779,
+      "val_accuracy": 0.831,
+      "val_precision": 0.9299,
+      "val_recall": 0.716,
+      "val_f1": 0.809,
+      "val_macro_f1": 0.8287,
+      "val_weighted_f1": 0.8287,
+      "val_roc_auc": 0.9158,
+      "duration_seconds": 134.87
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.3649,
+      "val_loss": 0.3883,
+      "val_accuracy": 0.838,
+      "val_precision": 0.9356,
+      "val_recall": 0.726,
+      "val_f1": 0.8176,
+      "val_macro_f1": 0.8359,
+      "val_weighted_f1": 0.8359,
+      "val_roc_auc": 0.9098,
+      "duration_seconds": 131.67
+    }
+  ],
+  "comparison_with_baseline_cnn": {
+    "baseline_4stage_cnn": {
+      "weights": "sdnet_classifier_production.pth",
+      "accuracy": 0.7469,
+      "precision": 0.2381,
+      "recall": 0.3053,
+      "f1": 0.2675,
+      "macro_f1": 0.5573
+    },
+    "improved_resnet18": {
+      "weights": "resnet18_sdnet_production.pth",
+      "accuracy": 0.9038,
+      "precision": 0.6602,
+      "recall": 0.7504,
+      "f1": 0.7024,
+      "macro_f1": 0.8225,
+      "weighted_f1": 0.9062,
+      "roc_auc": 0.9197
+    }
+  }
+}

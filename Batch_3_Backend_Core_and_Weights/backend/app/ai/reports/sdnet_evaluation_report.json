@@ -1,0 +1,148 @@
+{
+  "dataset_name": "SDNET2018-Concrete-Crack-Classification",
+  "dataset_root": "C:\\Users\\kande\\Downloads\\archive (3)",
+  "manifest_path": "C:\\Users\\kande\\Downloads\\infrascan\\docs\\milestone1_pipeline\\manifests\\sdnet_audit_manifest.csv",
+  "architecture": "CrackClassifierCNN (4-Stage CNN with Adaptive Pooling)",
+  "parameter_count": 504066,
+  "training_device": "cpu",
+  "timestamp": "2026-10-23T03:46:00Z",
+  "hyperparameters": {
+    "epochs": 3,
+    "batch_size": 64,
+    "learning_rate": 0.001,
+    "samples_per_epoch": 6000,
+    "sampling_strategy": "WeightedRandomSampler (Inverse Class Frequency)",
+    "optimizer": "AdamW",
+    "image_size": [
+      128,
+      128
+    ]
+  },
+  "split_counts": {
+    "train": 39252,
+    "validation": 8408,
+    "test": 8417,
+    "excluded_duplicates": 15
+  },
+  "training_history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.7086,
+      "val_loss": 0.7235,
+      "val_accuracy": 0.4682,
+      "val_precision": 0.1897,
+      "val_recall": 0.7695,
+      "val_f1": 0.3043,
+      "val_macro_f1": 0.437,
+      "lr": 0.001,
+      "duration_seconds": 635.5
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.6824,
+      "val_loss": 0.6468,
+      "val_accuracy": 0.7524,
+      "val_precision": 0.2429,
+      "val_recall": 0.3013,
+      "val_f1": 0.269,
+      "val_macro_f1": 0.56,
+      "lr": 0.001,
+      "duration_seconds": 678.6
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.677,
+      "val_loss": 0.6957,
+      "val_accuracy": 0.4554,
+      "val_precision": 0.1919,
+      "val_recall": 0.8104,
+      "val_f1": 0.3103,
+      "val_macro_f1": 0.4302,
+      "lr": 0.001,
+      "duration_seconds": 588.0
+    }
+  ],
+  "best_validation_metrics": {
+    "best_val_macro_f1": 0.56,
+    "best_checkpoint": "sdnet_classifier_production.pth"
+  },
+  "final_test_metrics": {
+    "loss": 0.6438,
+    "accuracy": 0.7469,
+    "precision": 0.2381,
+    "recall": 0.3053,
+    "f1": 0.2675,
+    "macro_f1": 0.5573,
+    "confusion_matrix": [
+      [
+        5898,
+        1245
+      ],
+      [
+        885,
+        389
+      ]
+    ],
+    "sample_count": 8417
+  },
+  "domain_breakdown": {
+    "Decks": {
+      "loss": 0.6553,
+      "accuracy": 0.7944,
+      "precision": 0.1705,
+      "recall": 0.0987,
+      "f1": 0.125,
+      "macro_f1": 0.5043,
+      "confusion_matrix": [
+        [
+          1593,
+          146
+        ],
+        [
+          274,
+          30
+        ]
+      ],
+      "sample_count": 2043
+    },
+    "Pavements": {
+      "loss": 0.5945,
+      "accuracy": 0.8729,
+      "precision": 0.125,
+      "recall": 0.0306,
+      "f1": 0.0492,
+      "macro_f1": 0.4906,
+      "confusion_matrix": [
+        [
+          3176,
+          84
+        ],
+        [
+          380,
+          12
+        ]
+      ],
+      "sample_count": 3652
+    },
+    "Walls": {
+      "loss": 0.7022,
+      "accuracy": 0.5422,
+      "precision": 0.2548,
+      "recall": 0.6003,
+      "f1": 0.3577,
+      "macro_f1": 0.5011,
+      "confusion_matrix": [
+        [
+          1129,
+          1015
+        ],
+        [
+          231,
+          347
+        ]
+      ],
+      "sample_count": 2722
+    }
+  },
+  "training_time_seconds": 1902.15
+}
