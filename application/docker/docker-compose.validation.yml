@@ -1,0 +1,118 @@
+name: infrascan-docker-validation-20261129-b13f9a
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: infrascan_docker_validation_db
+      POSTGRES_USER: infrascan_docker_validation_app
+      POSTGRES_PASSWORD: ${INFRASCAN_DOCKER_VALIDATION_POSTGRES_PASSWORD:?Set the isolated validation password in .env.docker.validation}
+    volumes:
+      - validation_pgdata:/var/lib/postgresql/data
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U infrascan_docker_validation_app -d infrascan_docker_validation_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+    # No host port: PostgreSQL is reachable only by the backend on the private data network.
+
+  backend:
+    build:
+      context: ..
+      dockerfile: docker/backend.Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg2://infrascan_docker_validation_app:${INFRASCAN_DOCKER_VALIDATION_POSTGRES_PASSWORD:?Set the isolated validation password in .env.docker.validation}@db:5432/infrascan_docker_validation_db
+      INFRASCAN_EXPECTED_DATABASE_NAME: infrascan_docker_validation_db
+      JWT_SECRET_KEY: ${INFRASCAN_DOCKER_VALIDATION_JWT_SECRET:?Set the isolated JWT secret in .env.docker.validation}
+      JWT_ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 60
+      CORS_ORIGINS: http://localhost:18080,http://127.0.0.1:18080
+      AUTH_LOGIN_MAX_FAILURES: 8
+      AUTH_LOGIN_WINDOW_SECONDS: 300
+      CUDA_VISIBLE_DEVICES: ""
+      OMP_NUM_THREADS: 4
+      PYTHONDONTWRITEBYTECODE: 1
+      PYTHONUNBUFFERED: 1
+    volumes:
+      - validation_uploads:/app/backend/uploads
+      - validation_ml_outputs:/app/ml/outputs
+    networks:
+      - app
+      - data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 120s
+      retries: 10
+    restart: unless-stopped
+    shm_size: 1gb
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: docker/frontend.Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+    ports:
+      - "127.0.0.1:18080:80"
+    networks:
+      - app
+      - edge
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  seed:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: docker/backend.Dockerfile
+    entrypoint: ["python", "seed_docker_validation.py"]
+    environment:
+      DATABASE_URL: postgresql+psycopg2://infrascan_docker_validation_app:${INFRASCAN_DOCKER_VALIDATION_POSTGRES_PASSWORD:?Set the isolated validation password in .env.docker.validation}@db:5432/infrascan_docker_validation_db
+      INFRASCAN_EXPECTED_DATABASE_NAME: infrascan_docker_validation_db
+    secrets:
+      - validation_seed_password
+    networks:
+      - data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  validation_pgdata:
+    name: infrascan_docker_validation_pgdata_b13f9a
+  validation_uploads:
+    name: infrascan_docker_validation_uploads_b13f9a
+  validation_ml_outputs:
+    name: infrascan_docker_validation_ml_outputs_b13f9a
+
+networks:
+  app:
+    name: infrascan_docker_validation_app_b13f9a
+    internal: true
+  data:
+    name: infrascan_docker_validation_data_b13f9a
+    internal: true
+  edge:
+    name: infrascan_docker_validation_edge_b13f9a
+
+secrets:
+  validation_seed_password:
+    file: ../.docker-validation-seed-password
+

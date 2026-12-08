@@ -1,0 +1,363 @@
+
+
+########## CELL 0 markdown ##########
+# RDD2022 official-source recovery and YOLO audit
+
+Audit-only Colab workflow: retrieve Figshare article 21431547 through its official API; download/extract the API-listed original archives under `/content/rdd2022_original/`; inspect Pascal VOC XML; compare with a read-only Drive `RDD_SPLIT`; and produce reports under a new timestamped `MyDrive/infrascan/rdd_audit/` folder. No training, dataset changes, verified map creation, or test-set model selection occurs.
+
+Colab `/content` is temporary and may disappear after the runtime ends. Only reports, CSV/JSON evidence, and visual comparisons are written to Drive. No package installation is required. API/source errors stop the workflow; do not switch to mirrors. Missing labels remain unknown, distinct from explicit empty labels. The official four-category taxonomy alone cannot establish the local five-ID conversion. Training remains blocked until all observed IDs, particularly ID 4, are resolved by reviewed conversion evidence.
+
+
+########## CELL 1 code ##########
+# Phase 1: settings and Google Drive
+import csv, hashlib, json, math, shutil, tarfile, time, zipfile, xml.etree.ElementTree as ET
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+import requests
+from PIL import Image
+from google.colab import drive
+
+drive.mount('/content/drive')
+ARTICLE_ID = 21431547
+ARTICLE_API = f'https://api.figshare.com/v2/articles/{ARTICLE_ID}'
+ARTICLE_URL = 'https://figshare.com/articles/dataset/RDD2022_-_The_multi-national_Road_Damage_Dataset_released_through_CRDDC_2022/21431547'
+TEMP_ROOT = Path('/content/rdd2022_original'); ARCHIVES = TEMP_ROOT/'archives'; EXTRACTED = TEMP_ROOT/'extracted'
+DRIVE_ROOT = Path('/content/drive/MyDrive')
+STAMP = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+REPORT_DIR = DRIVE_ROOT/'infrascan'/'rdd_audit'/f'audit_{STAMP}'
+for folder in (ARCHIVES, EXTRACTED, REPORT_DIR): folder.mkdir(parents=True, exist_ok=True)
+RDD_DRIVE_PATH = ''  # Optional: paste the mounted RDD_SPLIT path here.
+CONVERSION_EVIDENCE_PATH = ''  # Optional: original converter script/manifest in Drive; review it before confirming.
+CONVERSION_EVIDENCE_REVIEWED = False  # Keep False unless you reviewed source evidence for every ID, including ID 4.
+VERIFIED_MAPPING_REVIEW = {}  # Fill only from the reviewed converter, e.g. {0:['D00'], ...}; do not guess.
+LOCAL_SPLIT_PROVENANCE_REVIEWED = False  # Set True only after reviewing source paths and split lineage for both local splits.
+IMAGE_EXTS = {'.jpg','.jpeg','.png','.bmp','.tif','.tiff','.webp'}
+ARCHIVE_EXTS = ('.zip','.tar','.tar.gz','.tgz','.tar.bz2','.tbz2','.tar.xz','.txz','.7z','.rar')
+print('Audit reports:', REPORT_DIR, '| temporary original data:', TEMP_ROOT)
+
+
+########## CELL 2 markdown ##########
+## Phase 2 — Figshare API, archive discovery, download and safe extraction
+The API response supplies names, sizes, checksums and download URLs. Total archive size is displayed before download. Only API-listed archive attachments are fetched; checksums and archive integrity are checked. ZIP/TAR traversal paths and links are rejected.
+
+
+########## CELL 3 code ##########
+def get_article():
+    response=requests.get(ARTICLE_API,timeout=(15,60)); response.raise_for_status(); data=response.json()
+    if str(data.get('id'))!=str(ARTICLE_ID) or not data.get('files'): raise RuntimeError('Figshare API returned unexpected article metadata or no files; stopping.')
+    return data
+article=get_article(); files=article['files']
+print('Title:',article.get('title'),'\nDOI:',article.get('doi'),'\nArticle:',ARTICLE_URL,'\nAPI:',ARTICLE_API)
+def is_archive(name): return any(name.lower().endswith(ext) for ext in ARCHIVE_EXTS)
+for f in files: print(f"{f.get('name')} | {int(f.get('size',0)):,} bytes | archive={is_archive(f.get('name',''))} | downloadable={bool(f.get('download_url')) and not f.get('is_link_only',False)} | md5={f.get('supplied_md5')}")
+archive_meta=[f for f in files if is_archive(f.get('name','')) and not f.get('is_link_only',False) and f.get('download_url')]
+if not archive_meta: raise RuntimeError('No ZIP/TAR archive in official Figshare metadata; inspect metadata; do not use another source.')
+total=sum(int(f.get('size',0)) for f in archive_meta); print(f'Total archive download: {total:,} bytes ({total/1024**3:.2f} GiB)')
+print('Archive content inspection happens after extraction; filename hints are not treated as verified contents.')
+free=shutil.disk_usage(TEMP_ROOT).free; estimate=2*total
+print(f'Colab free disk: {free/1024**3:.2f} GiB; conservative archive+extraction estimate: {estimate/1024**3:.2f} GiB')
+if estimate>free*0.9: raise RuntimeError('Insufficient Colab temporary disk headroom for archive plus extraction; do not redirect originals to the laptop or Drive. Use a larger Colab runtime/storage option.')
+def safe_extract(path):
+    destination=EXTRACTED/Path(path.name).stem; destination.mkdir(parents=True,exist_ok=True)
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as z:
+            bad=z.testzip()
+            if bad: raise RuntimeError(f'ZIP integrity failure: {bad}')
+            root=destination.resolve()
+            for m in z.infolist():
+                dest=(root/m.filename).resolve()
+                if dest!=root and root not in dest.parents: raise RuntimeError(f'Unsafe ZIP member: {m.filename}')
+            z.extractall(root)
+        return 'ZIP'
+    if tarfile.is_tarfile(path):
+        with tarfile.open(path,'r:*') as t:
+            members=t.getmembers(); root=destination.resolve()
+            for m in members:
+                dest=(root/m.name).resolve()
+                if dest!=root and root not in dest.parents: raise RuntimeError(f'Unsafe TAR member: {m.name}')
+                if m.issym() or m.islnk() or m.isdev(): raise RuntimeError(f'Unsafe TAR link/device: {m.name}')
+            t.extractall(root,members=members)
+        return 'TAR'
+    return None
+downloaded=[]
+for f in archive_meta:
+    name=Path(f['name']).name; url=f.get('download_url'); parsed=urlparse(url or '')
+    if parsed.scheme!='https' or not parsed.netloc: raise RuntimeError(f'Missing/invalid API download URL: {name}')
+    path=ARCHIVES/name; expected=int(f.get('size',0)); digest=hashlib.md5(); count=0
+    print('Downloading API URL:',name,'from',parsed.netloc)
+    with requests.get(url,stream=True,timeout=(30,180)) as resp:
+        resp.raise_for_status()
+        with path.open('wb') as out:
+            for chunk in resp.iter_content(1024*1024):
+                if chunk: out.write(chunk); digest.update(chunk); count+=len(chunk); print(f'\r{name}: {count:,}/{expected:,} bytes',end='')
+    print()
+    if expected and count!=expected: raise RuntimeError(f'Size mismatch for {name}: expected {expected}, got {count}')
+    if f.get('supplied_md5') and digest.hexdigest().lower()!=f['supplied_md5'].lower(): raise RuntimeError(f'MD5 mismatch for {name}')
+    kind=safe_extract(path)
+    if kind is None: print('Unsupported archive format, preserved:',name)
+    else: downloaded.append({'name':name,'format':kind,'bytes':count}); print('Integrity checked and extracted:',kind)
+if not downloaded: raise RuntimeError('No supported archives extracted. Stop and inspect official metadata.')
+
+
+########## CELL 4 markdown ##########
+## Phase 3 — locate Drive split; audit original images and XML
+Drive is read-only. Image files are streamed/decoded one at a time. Region names are recorded only as archive path components, not asserted as countries. XML box coordinates, references, object names, empty annotations and parser errors are reported.
+
+
+########## CELL 5 code ##########
+def valid_root(p): return all((Path(p)/s/k).is_dir() for s in ('train','test') for k in ('images','labels'))
+candidates=[DRIVE_ROOT/'RDD_SPLIT',DRIVE_ROOT/'infrascan'/'RDD'/'RDD_SPLIT',DRIVE_ROOT/'infrascan'/'dataset'/'rdd'/'RDD_SPLIT']
+RDD_ROOT=Path(RDD_DRIVE_PATH).expanduser() if RDD_DRIVE_PATH else next((p for p in candidates if valid_root(p)),None)
+if RDD_ROOT is None:
+    print('Checked:',*[str(p) for p in candidates],sep='\n - ')
+    supplied=input('Paste mounted RDD_SPLIT folder path (or Enter to stop): ').strip()
+    if supplied: RDD_ROOT=Path(supplied).expanduser()
+if RDD_ROOT is None or not valid_root(RDD_ROOT): raise FileNotFoundError('Drive RDD_SPLIT not found/incomplete; check mount/path/access.')
+print('Read-only dataset:',RDD_ROOT)
+original_images=[p for p in EXTRACTED.rglob('*') if p.is_file() and p.suffix.lower() in IMAGE_EXTS]
+xml_files=list(EXTRACTED.rglob('*.xml'))+list(EXTRACTED.rglob('*.XML'))
+dimensions=Counter(); formats=Counter(); bad_original_images=[]; original_by_name=defaultdict(list); original_by_hash=defaultdict(list)
+def sha256(path):
+    h=hashlib.sha256()
+    with Path(path).open('rb') as f:
+        for chunk in iter(lambda:f.read(1024*1024),b''): h.update(chunk)
+    return h.hexdigest()
+for i,p in enumerate(original_images,1):
+    try:
+        with Image.open(p) as im: im.verify()
+        with Image.open(p) as im: dimensions[f'{im.width}x{im.height}']+=1; formats[(im.format or p.suffix).upper()]+=1
+        original_by_name[p.name.casefold()].append(p); original_by_hash[sha256(p)].append(p)
+    except Exception as e: bad_original_images.append({'path':str(p.relative_to(EXTRACTED)),'error':repr(e)})
+    if i%1000==0: print(f'Original images decoded {i:,}/{len(original_images):,}')
+xml_records=[]; xml_errors=[]; source_classes=Counter(); xml_issues=Counter()
+for i,p in enumerate(xml_files,1):
+    try:
+        root=ET.parse(p).getroot(); filename=(root.findtext('filename') or '').strip(); size=root.find('size')
+        w=int(size.findtext('width')) if size is not None and size.findtext('width') else None; h=int(size.findtext('height')) if size is not None and size.findtext('height') else None
+        objects=[]
+        for obj in root.findall('object'):
+            name=(obj.findtext('name') or '').strip(); source_classes[name or '<empty>']+=1; box=obj.find('bndbox'); coords=None; issue=None
+            try:
+                coords=[float(box.findtext(k)) for k in ('xmin','ymin','xmax','ymax')]; x1,y1,x2,y2=coords
+                if not all(math.isfinite(v) for v in coords): issue='non_finite_coordinates'
+                elif x2<=x1 or y2<=y1: issue='degenerate_or_reversed'
+                elif (w and (x1<0 or x2>w)) or (h and (y1<0 or y2>h)): issue='out_of_bounds'
+            except Exception: issue='missing_or_invalid_coordinates'
+            if issue: xml_issues[issue]+=1
+            objects.append({'name':name,'bbox_voc':coords,'issue':issue})
+        matches=original_by_name.get(Path(filename).name.casefold(),[]) if filename else []
+        xml_records.append({'xml_path':str(p.relative_to(EXTRACTED)),'filename':filename,'width':w,'height':h,'objects':objects,'empty':not objects,'image_matches_by_filename':len(matches),'region_path_parts':list(p.relative_to(EXTRACTED).parts[:-1])})
+    except Exception as e: xml_errors.append({'xml_path':str(p.relative_to(EXTRACTED)),'error':repr(e)})
+    if i%2000==0: print(f'XML parsed {i:,}/{len(xml_files):,}')
+xml_missing=[r for r in xml_records if not r['filename'] or not r['image_matches_by_filename']]
+xml_referenced_names={Path(r['filename']).name.casefold() for r in xml_records if r['filename']}
+xml_file_stems={Path(r['xml_path']).stem.casefold() for r in xml_records}
+original_images_without_xml=[str(p.relative_to(EXTRACTED)) for p in original_images if p.name.casefold() not in xml_referenced_names and p.stem.casefold() not in xml_file_stems]
+original_image_dirs=Counter(str(p.parent.relative_to(EXTRACTED)) for p in original_images); original_xml_dirs=Counter(str(p.parent.relative_to(EXTRACTED)) for p in xml_files)
+print('Observed image directories:',original_image_dirs.most_common(30)); print('Observed XML directories:',original_xml_dirs.most_common(30))
+print('Original images:',len(original_images),'XML:',len(xml_files),'classes:',dict(source_classes),'box issues:',dict(xml_issues),'missing image references:',len(xml_missing),'empty XML:',sum(r['empty'] for r in xml_records))
+
+
+########## CELL 6 markdown ##########
+## Phase 4 — audit Drive YOLO labels, pairing, split integrity, and XML correspondence
+Missing labels and empty label files are separate; missing files never become negatives. Match source images by filename, then exact SHA-256 when names differ. Match boxes using normalized geometry and IoU. Box correspondences are candidate evidence only: verification still requires a reviewed original conversion script/manifest that establishes filtering, merges and ID semantics. ID 4 is reported separately.
+
+
+########## CELL 7 code ##########
+def scan_split(split):
+    base=RDD_ROOT/split; imgs=[p for p in (base/'images').rglob('*') if p.is_file() and p.suffix.lower() in IMAGE_EXTS]; labels=list((base/'labels').rglob('*.txt'))
+    records=[]; missing=[]; orphan=[]; class_counts=Counter(); row_errors=Counter(); empty=0; unreadable=[]; dims=Counter(); duplicate_rows=0
+    for img in imgs:
+        rel=img.relative_to(base/'images'); label=(base/'labels'/rel).with_suffix('.txt'); size=None
+        try:
+            with Image.open(img) as im: im.verify()
+            with Image.open(img) as im: size=(im.width,im.height); dims[f'{im.width}x{im.height}']+=1
+        except Exception as e: unreadable.append({'path':str(rel),'error':repr(e)})
+        rows=[]; errors=[]; seen=set(); is_empty=None
+        if not label.is_file(): missing.append(str(rel))
+        else:
+            try: lines=[x.strip() for x in label.read_text(encoding='utf-8-sig').splitlines() if x.strip()]
+            except Exception as e: lines=[]; errors.append('read_error:'+repr(e))
+            is_empty=not lines; empty+=int(is_empty)
+            for n,line in enumerate(lines,1):
+                q=line.split()
+                try:
+                    raw_cid=int(q[0]) if q else None
+                    if raw_cid is not None and raw_cid>=0: class_counts[raw_cid]+=1
+                except Exception: raw_cid=None
+                if len(q)!=5: errors.append(f'line_{n}:expected_5_fields'); continue
+                try: cid=int(q[0]); vals=[float(x) for x in q[1:]]
+                except Exception: errors.append(f'line_{n}:parse_error'); continue
+                if cid<0: errors.append(f'line_{n}:negative_class_id'); continue
+                if not all(__import__('math').isfinite(x) for x in vals): errors.append(f'line_{n}:nonfinite'); continue
+                cx,cy,bw,bh=vals
+                if bw<=0 or bh<=0: errors.append(f'line_{n}:nonpositive_box')
+                if any(x<0 or x>1 for x in vals) or cx-bw/2<0 or cy-bh/2<0 or cx+bw/2>1 or cy+bh/2>1: errors.append(f'line_{n}:coordinate_out_of_range')
+                key=(cid,)+tuple(round(x,8) for x in vals); duplicate_rows+=int(key in seen); seen.add(key)
+                rows.append({'class_id':cid,'cx':cx,'cy':cy,'width':bw,'height':bh})
+            row_errors.update(e.split(':',1)[-1] for e in errors)
+        records.append({'path':str(img),'relative':str(rel),'filename':img.name,'stem':img.stem,'size':size,'label':str(label) if label.is_file() else None,'label_exists':label.is_file(),'empty':is_empty,'rows':rows,'errors':errors})
+    for label in labels:
+        rel=label.relative_to(base/'labels').with_suffix(''); stem=base/'images'/rel
+        if not any(stem.with_suffix(ext).is_file() for ext in IMAGE_EXTS): orphan.append(str(label.relative_to(base/'labels')))
+    name_counts=Counter(p.name.casefold() for p in imgs); stem_counts=Counter(p.stem.casefold() for p in imgs)
+    return {'split':split,'image_count':len(imgs),'label_file_count':len(labels),'missing_label_count':len(missing),'missing_labels':missing,'empty_label_count':empty,'orphan_label_count':len(orphan),'orphan_labels':orphan,'unreadable_images':unreadable,'dimension_counts':dict(dims),'class_counts':dict(sorted(class_counts.items())),'row_errors':dict(row_errors),'duplicate_annotation_rows':duplicate_rows,'duplicate_filenames':sum(v-1 for v in name_counts.values() if v>1),'duplicate_stems':sum(v-1 for v in stem_counts.values() if v>1),'records':records}
+splits={s:scan_split(s) for s in ('train','test')}
+for s,a in splits.items(): print(s,{k:a[k] for k in ('image_count','label_file_count','missing_label_count','empty_label_count','orphan_label_count','class_counts','row_errors','duplicate_annotation_rows')})
+train_hash=defaultdict(list); test_hash=defaultdict(list)
+for rec in splits['train']['records']:
+    try: train_hash[sha256(rec['path'])].append(rec['relative'])
+    except Exception: pass
+for rec in splits['test']['records']:
+    try: test_hash[sha256(rec['path'])].append(rec['relative'])
+    except Exception: pass
+overlap={k:{'train':v,'test':test_hash[k]} for k,v in train_hash.items() if k in test_hash}
+split_source_rows=[]
+for split,audit in splits.items():
+    for rec in audit['records']:
+        candidates=original_by_name.get(rec['filename'].casefold(),[]); method='filename' if len(candidates)==1 else 'unmatched_or_ambiguous'; exact_hash=False
+        try:
+            local_hash=sha256(rec['path']); hash_matches=original_by_hash.get(local_hash,[]); exact_hash=any(p in hash_matches for p in candidates)
+            if len(candidates)!=1 and len(hash_matches)==1: candidates=hash_matches; method='sha256'; exact_hash=True
+        except Exception: pass
+        split_source_rows.append({'split':split,'image':rec['relative'],'source_archive_path':str(candidates[0].relative_to(EXTRACTED)) if len(candidates)==1 else None,'match_method':method,'exact_sha256_match':exact_hash})
+source_split_summary={s:{'matched':sum(1 for r in split_source_rows if r['split']==s and r['source_archive_path']),'unmatched':sum(1 for r in split_source_rows if r['split']==s and not r['source_archive_path'])} for s in splits}
+xml_by_name=defaultdict(list); xml_by_stem=defaultdict(list)
+for x in xml_records:
+    if x['filename']: xml_by_name[Path(x['filename']).name.casefold()].append(x); xml_by_stem[Path(x['filename']).stem.casefold()].append(x)
+xml_by_pathstem=defaultdict(list)
+for x in xml_records: xml_by_pathstem[Path(x['xml_path']).stem.casefold()].append(x)
+def iou(a,b):
+    x1=max(a[0],b[0]); y1=max(a[1],b[1]); x2=min(a[2],b[2]); y2=min(a[3],b[3]); inter=max(0,x2-x1)*max(0,y2-y1)
+    union=max(0,a[2]-a[0])*max(0,a[3]-a[1])+max(0,b[2]-b[0])*max(0,b[3]-b[1])-inter
+    return inter/union if union else 0
+def match_boxes(objects,rows,w,h,threshold=.90):
+    candidates=[]
+    for i,o in enumerate(objects):
+        if not o['bbox_voc'] or o['issue']: continue
+        x1,y1,x2,y2=o['bbox_voc']; a=[x1/w,y1/h,x2/w,y2/h]
+        for j,r in enumerate(rows): candidates.append((iou(a,[r['cx']-r['width']/2,r['cy']-r['height']/2,r['cx']+r['width']/2,r['cy']+r['height']/2]),i,j))
+    used_i=set(); used_j=set(); out=[]
+    for score,i,j in sorted(candidates,reverse=True):
+        if score<threshold: break
+        if i not in used_i and j not in used_j: used_i.add(i); used_j.add(j); out.append((i,j,score))
+    return out
+correspondence=[]; evidence=defaultdict(Counter); match_counts=Counter()
+for split,audit in splits.items():
+    for rec in audit['records']:
+        if not rec['label_exists']: continue  # missing means unknown, never background
+        sources=original_by_name.get(rec['filename'].casefold(),[])
+        method='filename' if len(sources)==1 else 'unmatched_or_ambiguous'
+        if len(sources)!=1:
+            try:
+                candidates=original_by_hash.get(sha256(rec['path']),[])
+                if len(candidates)==1: sources=candidates; method='sha256'
+            except Exception: pass
+        xlist=xml_by_name.get(rec['filename'].casefold(),[]) or xml_by_stem.get(rec['stem'].casefold(),[])
+        if len(xlist)!=1 and len(sources)==1: xlist=xml_by_stem.get(sources[0].stem.casefold(),[]) or xml_by_pathstem.get(sources[0].stem.casefold(),[])
+        if len(xlist)!=1:
+            match_counts['xml_missing_or_ambiguous']+=1; correspondence.append({'split':split,'image':rec['relative'],'status':'xml_missing_or_ambiguous','matched_boxes':0,'unmatched_yolo':len(rec['rows'])}); continue
+        x=xlist[0]; w,h=(x['width'],x['height']) if x['width'] and x['height'] else (rec['size'] or (None,None)); objects=[o for o in x['objects'] if o['bbox_voc'] and not o['issue']]
+        pairs=match_boxes(objects,rec['rows'],w,h) if w and h else []
+        for oi,yi,score in pairs:
+            cid=rec['rows'][yi]['class_id']; name=objects[oi]['name']; evidence[cid][name]+=1
+            correspondence.append({'split':split,'image':rec['relative'],'original_image':str(sources[0].relative_to(EXTRACTED)) if len(sources)==1 else None,'match_method':method,'xml':x['xml_path'],'local_id':cid,'source_name':name,'box_iou':round(score,6),'status':'box_matched'})
+        match_counts['images_compared']+=1; match_counts['boxes_matched']+=len(pairs); match_counts['unmatched_xml_boxes']+=len(objects)-len(pairs); match_counts['unmatched_yolo_boxes']+=len(rec['rows'])-len(pairs)
+        if len(pairs)!=len(objects) or len(pairs)!=len(rec['rows']): match_counts['images_with_count_mismatch']+=1
+observed_ids=sorted({int(k) for s in splits.values() for k in s['class_counts']})
+required_ids=sorted(set(range(5))|set(observed_ids))  # audit expected local IDs 0-4 without asserting their meanings
+id_audit=[{'local_id':cid,'xml_name_candidates':dict(evidence[cid]),'matched_count':sum(evidence[cid].values()),'status':'UNVERIFIED'} for cid in required_ids]
+id4=next((x for x in id_audit if x['local_id']==4),{'local_id':4,'xml_name_candidates':{},'matched_count':0,'status':'UNVERIFIED; no local ID 4 observed'})
+print('XML/Yolo box correspondences:',dict(match_counts)); print('Observed IDs:',observed_ids); print('ID 4 investigation:',id4)
+
+
+########## CELL 8 markdown ##########
+## Phase 5 — visual validation, reports, and training-readiness gate
+The visual outputs are saved separately from `RDD_SPLIT`. Local IDs remain marked unverified. Reports use actual runtime findings. A clean visual match is not conversion provenance; the gate requires source code/manifest review and complete matching. No verified mapping file or YOLO YAML is generated.
+
+
+########## CELL 9 code ##########
+import matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle
+visdir=REPORT_DIR/'visual_comparisons'; visdir.mkdir(exist_ok=True); visual_manifest=[]
+lookup={r['relative']:r for a in splits.values() for r in a['records']}
+chosen=[]; selection_reasons=defaultdict(list)
+def add_visual(record,reason):
+    if record and record['relative'] not in selection_reasons: chosen.append(record['relative'])
+    if record: selection_reasons[record['relative']].append(reason)
+for cid in observed_ids: add_visual(next((r for a in splits.values() for r in a['records'] if any(b['class_id']==cid for b in r['rows'])),None),f'class_id_{cid}_candidate')
+all_records=[r for a in splits.values() for r in a['records']]
+add_visual(next((r for r in all_records if len(r['rows'])==1),None),'single_object')
+add_visual(next((r for r in all_records if len(r['rows'])>1),None),'multiple_objects')
+boxed=[(b['width']*b['height'],r) for r in all_records for b in r['rows']]
+if boxed: add_visual(min(boxed,key=lambda x:x[0])[1],'smallest_yolo_box')
+if boxed: add_visual(max(boxed,key=lambda x:x[0])[1],'largest_yolo_box')
+for r in all_records:
+    if r['label_exists'] and r['empty']: add_visual(r,'explicit_empty_label'); break
+for r in all_records:
+    if not r['label_exists']: add_visual(r,'missing_label_unknown'); break
+chosen=chosen[:20]
+for n,rel in enumerate(chosen,1):
+    r=lookup[rel]; p=Path(r['path']); w,h=r['size'] or (0,0); xlist=xml_by_name.get(r['filename'].casefold(),[]) or xml_by_stem.get(r['stem'].casefold(),[]); xml=xlist[0] if len(xlist)==1 else None
+    fig,axes=plt.subplots(1,2,figsize=(14,6)); ax_src,ax_yolo=axes
+    source_matches=original_by_name.get(r['filename'].casefold(),[])
+    if len(source_matches)!=1:
+        try:
+            hash_matches=original_by_hash.get(sha256(p),[]); source_matches=hash_matches if len(hash_matches)==1 else source_matches
+        except Exception: pass
+    if len(xlist)!=1 and len(source_matches)==1:
+        xlist=xml_by_name.get(source_matches[0].name.casefold(),[]) or xml_by_stem.get(source_matches[0].stem.casefold(),[]); xml=xlist[0] if len(xlist)==1 else None
+    if source_matches:
+        src=source_matches[0]
+        with Image.open(src) as im: ax_src.imshow(im.convert('RGB')); sw,sh=im.size
+        for b in xml['objects'] if xml else []:
+            if b['bbox_voc']:
+                x1,y1,x2,y2=b['bbox_voc']; ax_src.add_patch(Rectangle((x1,y1),x2-x1,y2-y1,fill=False,edgecolor='cyan',linestyle='--')); ax_src.text(x1,min(sh,y2+12),f"XML {b['name']}",backgroundcolor='cyan',fontsize=8)
+        ax_src.set_title('Original source image + XML boxes')
+    else: ax_src.text(.5,.5,'Original image not matched',ha='center',va='center',transform=ax_src.transAxes); ax_src.set_title('Original source')
+    with Image.open(p) as im: ax_yolo.imshow(im.convert('RGB'))
+    for b in r['rows']:
+        x=(b['cx']-b['width']/2)*w; y=(b['cy']-b['height']/2)*h; bw=b['width']*w; bh=b['height']*h
+        ax_yolo.add_patch(Rectangle((x,y),bw,bh,fill=False,edgecolor='lime',linewidth=2)); ax_yolo.text(x,max(0,y-3),f"YOLO ID {b['class_id']} (unverified)",backgroundcolor='lime',fontsize=8)
+    status='missing_label_unknown' if not r['label_exists'] else ('empty_label_explicit' if r['empty'] else ('xml_comparison_available' if xml else 'xml_unmatched'))
+    ax_src.axis('off'); ax_yolo.set_title('Drive image + YOLO boxes'); ax_yolo.axis('off'); fig.suptitle(f'{rel} | {status} | selection={selection_reasons[rel]} | names unverified',fontsize=9); fig.tight_layout()
+    out=visdir/f'comparison_{n:02d}.png'; fig.savefig(out,dpi=110,bbox_inches='tight'); plt.close(fig); visual_manifest.append({'file':str(out),'image':rel,'status':status,'selection_reasons':selection_reasons[rel],'source_image':str(source_matches[0]) if source_matches else None,'xml':xml['xml_path'] if xml else None})
+review_map={int(k):set(v if isinstance(v,list) else [v]) for k,v in VERIFIED_MAPPING_REVIEW.items()}
+complete_boxes=match_counts['images_compared']>0 and not match_counts['xml_missing_or_ambiguous'] and not match_counts['unmatched_xml_boxes'] and not match_counts['unmatched_yolo_boxes'] and not match_counts['images_with_count_mismatch']
+source_review_ok=bool(CONVERSION_EVIDENCE_PATH and Path(CONVERSION_EVIDENCE_PATH).is_file() and CONVERSION_EVIDENCE_REVIEWED)
+mapping_verified=bool(source_review_ok and set(observed_ids)==set(range(5)) and set(review_map)==set(required_ids) and complete_boxes and all(evidence[c] and set(evidence[c])==review_map[c] for c in required_ids))
+for x in id_audit:
+    cid=x['local_id']; x['reviewed_source_classes']=sorted(review_map.get(cid,set())); x['status']='VERIFIED' if source_review_ok and set(observed_ids)==set(range(5)) and complete_boxes and evidence[cid] and set(evidence[cid])==review_map.get(cid,set()) else 'UNVERIFIED'
+id4=next((x for x in id_audit if x['local_id']==4),id4)
+gate={'figshare_metadata':bool(article.get('title') and files),'original_images_and_xml':bool(original_images and xml_files),'all_observed_ids_verified':bool(observed_ids) and mapping_verified,'id_4_established':id4.get('status')=='VERIFIED','image_label_box_correspondence':match_counts['images_compared']>0 and not match_counts['xml_missing_or_ambiguous'] and not match_counts['unmatched_xml_boxes'] and not match_counts['unmatched_yolo_boxes'] and not match_counts['images_with_count_mismatch'],'local_annotation_integrity':not any(a['unreadable_images'] or a['row_errors'] or a['orphan_label_count'] for a in splits.values()),'train_test_exact_hash_overlap_absent':not overlap,'train_test_provenance_reviewed':bool(LOCAL_SPLIT_PROVENANCE_REVIEWED and all(source_split_summary[s]['matched']>0 for s in splits)),'yolo_class_metadata_consistent':mapping_verified,'existing_staged_yolo_configuration_reviewed':True}
+readiness='READY' if all(gate.values()) else 'BLOCKED'
+print('Readiness:',readiness); print(json.dumps(gate,indent=2)); print('ID 4:',id4)
+def save_json(name,data): (REPORT_DIR/name).write_text(json.dumps(data,indent=2,ensure_ascii=False,default=str),encoding='utf-8')
+def save_csv(name,rows):
+    if not rows: rows=[{'note':'No records'}]
+    keys=sorted({k for r in rows for k in r})
+    with (REPORT_DIR/name).open('w',newline='',encoding='utf-8-sig') as f: w=csv.DictWriter(f,fieldnames=keys); w.writeheader(); w.writerows(rows)
+save_json('figshare_article_metadata.json',article)
+save_json('rdd_provenance_report.json',{'article_id':ARTICLE_ID,'title':article.get('title'),'doi':article.get('doi'),'article_description':article.get('description'),'source_url':ARTICLE_URL,'files':[{'name':f.get('name'),'size':f.get('size'),'url':f.get('download_url'),'md5':f.get('supplied_md5')} for f in files],'original_image_count':len(original_images),'readable_image_count':len(original_images)-len(bad_original_images),'unreadable':bad_original_images,'image_directories':dict(original_image_dirs),'xml_directories':dict(original_xml_dirs),'dimensions':dict(dimensions),'formats':dict(formats),'observed_path_components':sorted({part for p in original_images for part in p.relative_to(EXTRACTED).parts[:-1]}),'xml_count':len(xml_files),'xml_parsed':len(xml_records),'xml_errors':xml_errors,'source_classes':dict(source_classes),'xml_box_issues':dict(xml_issues),'empty_xml':sum(r['empty'] for r in xml_records),'xml_missing_image_refs':xml_missing,'original_images_without_xml':original_images_without_xml})
+split_summaries={s:{k:v for k,v in a.items() if k!='records'} for s,a in splits.items()}
+save_json('rdd_annotation_audit.json',{'original_xml':{'count':len(xml_files),'errors':xml_errors,'classes':dict(source_classes),'box_issues':dict(xml_issues),'empty':sum(r['empty'] for r in xml_records),'missing_images':xml_missing},'drive_yolo':split_summaries})
+save_json('rdd_class_mapping_verification.json',{'observed_ids':observed_ids,'ids':id_audit,'id_4':id4,'box_match_summary':dict(match_counts),'box_correspondences':correspondence,'conversion_evidence_path':CONVERSION_EVIDENCE_PATH or None,'reviewed_mapping':{str(k):sorted(v) for k,v in review_map.items()},'reviewer_confirmed':CONVERSION_EVIDENCE_REVIEWED,'mapping_verified':mapping_verified})
+save_json('rdd_split_integrity_report.json',{'root':str(RDD_ROOT),'splits':split_summaries,'source_match_summary':source_split_summary,'source_image_matches':split_source_rows,'local_split_provenance_reviewed':LOCAL_SPLIT_PROVENANCE_REVIEWED,'exact_train_test_hash_overlap':overlap,'official_challenge_test_identity_confirmed':False})
+save_json('rdd_visual_validation_report.json',{'visualizations':visual_manifest,'mapping_verified':mapping_verified,'note':'Comparison only; appearance does not establish class semantics.'})
+save_json('rdd_yolo_training_readiness.json',{'status':readiness,'checks':gate,'training_run':False})
+objects=[{'xml':x['xml_path'],'filename':x['filename'],'width':x['width'],'height':x['height'],'empty':x['empty'],'index':i,'class':o['name'],'bbox_voc':o['bbox_voc'],'issue':o['issue']} for x in xml_records for i,o in enumerate(x['objects'])]
+image_rows=[{'split':s,'image':r['relative'],'width':r['size'][0] if r['size'] else None,'height':r['size'][1] if r['size'] else None,'label_exists':r['label_exists'],'label_empty':r['empty'],'row_count':len(r['rows']),'class_ids':','.join(str(k) for k in sorted({b['class_id'] for b in r['rows']})),'errors':'|'.join(r['errors'])} for s,a in splits.items() for r in a['records']]
+save_csv('rdd_yolo_image_audit.csv',image_rows); save_csv('rdd_split_source_matches.csv',split_source_rows); save_csv('rdd_xml_objects.csv',objects); save_csv('rdd_class_box_correspondence.csv',correspondence); save_csv('rdd_class_mapping_summary.csv',id_audit); save_csv('rdd_visual_manifest.csv',visual_manifest)
+md={'rdd_provenance_report.md':f"# RDD provenance\n\nArticle: {article.get('title')}\n\nDOI: {article.get('doi')}\n\nSource: {ARTICLE_URL}\n\nImages: {len(original_images)}; XML: {len(xml_files)}; parsed: {len(xml_records)}; class names: `{dict(source_classes)}`; dimensions: `{dict(dimensions)}`. Region path components are not assumed to be country labels.\n",'rdd_annotation_audit.md':f"# RDD annotation audit\n\nXML parse errors: {len(xml_errors)}; empty XML: {sum(r['empty'] for r in xml_records)}; missing XML image references: {len(xml_missing)}; box issues: `{dict(xml_issues)}`. Drive label counts, missing/empty files, invalid rows, dimensions and ID counts are in `rdd_annotation_audit.json`. Missing labels are unknown, not negatives.\n",'rdd_class_mapping_verification.md':f"# RDD class mapping verification\n\n**{'VERIFIED' if mapping_verified else 'UNVERIFIED'}**\n\n| Local ID | XML name correspondence candidates | Matched boxes | Status |\n|---:|---|---:|---|\n"+''.join(f"| {x['local_id']} | `{x['xml_name_candidates']}` | {x['matched_count']} | {x['status']} |\n" for x in id_audit)+f"\nID 4: `{id4}`. Spatial matches alone do not verify conversion semantics. No verified mapping file was produced.\n",'rdd_split_integrity_report.md':f"# RDD split integrity\n\nDrive RDD path: `{RDD_ROOT}`. Exact-byte train/test overlaps: {len(overlap)}. This local test split is not assumed to be the official challenge test split. See JSON evidence for recalculated counts.\n",'rdd_visual_validation_report.md':f"# RDD visual validation\n\nGenerated {len(visual_manifest)} comparison images in `visual_comparisons/`; manifest: `rdd_visual_validation_report.json`. Missing labels are identified as unknown and empty files as explicit empty annotations. Class IDs remain unverified.\n",'rdd_yolo_training_readiness.md':f"# YOLO training readiness\n\n**{readiness}**\n\n| Gate | Result |\n|---|---|\n"+''.join(f"| {k.replace('_',' ')} | {'PASS' if v else 'BLOCK'} |\n" for k,v in gate.items())+"\nNo training or dataset YAML creation occurred. Resolve conversion evidence for all IDs, especially ID 4, before training.\n"}
+for name,text in md.items(): (REPORT_DIR/name).write_text(text,encoding='utf-8')
+print('Six reports, CSV/JSON evidence, and visualizations saved under',REPORT_DIR)
+print('RDD_SPLIT unchanged; no mapping file, dataset YAML, training, checkpoint, or test evaluation created.')
+
+
+########## CELL 10 markdown ##########
+## Phase 6 — YOLO11 training preparation only
+The existing `02_yolo_detection_training.ipynb` remains the training workflow and is not modified or executed here. The Colab runtime should first run that notebook's dataset audit after source mapping is verified. Confirm its experiment values are: YOLO11n smoke test (5 epochs, 416px), YOLO11n (30/512), YOLO11n (50/640), optional YOLO11s only if GPU memory permits. Keep the test set untouched. This recovery notebook does not train, evaluate a model, export weights, or create a `dataset.yaml`.
+
+If the official API is unreachable or metadata lacks the original image/XML archives, stop and report that condition. Do not use mirrors, assume class ordering, or mark ID 4 verified from appearance or numeric order.

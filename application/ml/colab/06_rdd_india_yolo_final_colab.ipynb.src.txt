@@ -1,0 +1,344 @@
+
+
+########## CELL 0 markdown ##########
+# InfraScan RDD2022 — India-only source XML to YOLO GPU training
+
+This Colab workflow defaults to an **India-only pilot** from the original CRDDC/RDD2022 Pascal VOC XML annotations. It detects `India.zip` under `My Drive/rdd/RDD2022/` (matching the supplied Drive screenshot) and extracts it on Colab local storage. The verified source map from your supplied `label_map.pbtxt` is embedded; if you also place a copy in Drive, the notebook checks it for a mismatch. The workflow explicitly creates a new four-class YOLO encoding (D00→0, D10→1, D20→2, D40→3); it does not claim to recover the old local IDs 0–4.
+
+Only `India.zip` is required for this India-only pilot. The small `label_map.pbtxt` upload is optional. The official test images have no labels and are never used. This is not a full multi-country RDD evaluation. Training remains disabled until the audit/split outputs are reviewed.
+
+
+########## CELL 1 code ##########
+%pip -q install -U ultralytics pyyaml psutil matplotlib "pandas==2.2.3" "pillow>=8,<13"
+
+
+########## CELL 2 code ##########
+import pandas, PIL, ultralytics
+print('Ultralytics:', ultralytics.__version__)
+print('pandas:', pandas.__version__, '(Colab target 2.2.3)')
+print('Pillow:', PIL.__version__, '(must be below 13 for Gradio compatibility)')
+assert pandas.__version__ == '2.2.3'
+assert int(PIL.__version__.split('.')[0]) < 13
+
+
+########## CELL 3 code ##########
+import os, re, json, math, random, shutil, time, zipfile, hashlib, platform
+from pathlib import Path
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+import xml.etree.ElementTree as ET
+from PIL import Image
+import numpy as np, torch, psutil, yaml
+from google.colab import drive
+
+drive.mount('/content/drive')
+DRIVE=Path('/content/drive/MyDrive')
+OFFICIAL_URL='https://bigdatacup.s3.ap-northeast-1.amazonaws.com/2022/CRDDC2022/RDD2022/RDD2022.zip'
+COUNTRIES=['India'] # India-only pilot; other country archives are not required
+ALL_COUNTRIES=['China_Drone','China_MotorBike','Czech','India','Japan','Norway','United_States']
+FOLDERS=[DRIVE/'rdd/RDD2022',DRIVE/'infrascan/RDD/RDD2022',DRIVE/'RDD2022',DRIVE/'infrascan/dataset/rdd/RDD2022']
+COUNTRY_ZIP_DIRS=[DRIVE/'rdd/RDD2022',DRIVE/'rdd',DRIVE/'infrascan/RDD/RDD2022',DRIVE/'infrascan/RDD',DRIVE/'infrascan/dataset/rdd/RDD2022']
+ARCHIVES=[DRIVE/'rdd/RDD2022.zip',DRIVE/'rdd/rdd.zip',DRIVE/'infrascan/RDD/RDD2022.zip',DRIVE/'RDD2022.zip',DRIVE/'infrascan/dataset/rdd/RDD2022.zip',DRIVE/'infrascan/RDD/rdd.zip']
+def source_root_ok(p): return any((p/c/'train'/'annotations'/'xmls').is_dir() and (p/c/'train'/'images').is_dir() for c in COUNTRIES)
+
+def extract_country_zip(zip_path,country,dest_root):
+    import shutil as _shutil
+    dest_root=Path(dest_root); dest_country=dest_root/country; base=dest_root.resolve(); dest_country.mkdir(parents=True,exist_ok=True)
+    with zipfile.ZipFile(zip_path) as inner:
+        members=[item for item in inner.infolist() if not item.is_dir()]
+        needed=zip_path.stat().st_size+sum(item.file_size for item in members)+2*2**30
+        free=shutil.disk_usage('/content').free; free_gib=free/2**30
+        if free<needed: raise OSError(f'Need about {needed/2**30:.1f} GiB free to extract {country}; current free is {free_gib:.1f} GiB.')
+        for item in members:
+            raw=item.filename.replace('\\','/')
+            parts=raw.split('/')
+            if raw.startswith('/') or '..' in parts: raise ValueError(f'Unsafe path in archive: {item.filename}')
+            while parts and parts[0] in ('RDD2022',country): parts=parts[1:]
+            if not parts: continue
+            target=(dest_country.joinpath(*parts)).resolve()
+            if base not in target.parents: raise ValueError(f'Unsafe extraction path: {item.filename}')
+            target.parent.mkdir(parents=True,exist_ok=True)
+            with inner.open(item) as src, target.open('wb') as dst: _shutil.copyfileobj(src,dst,length=8*1024*1024)
+
+def extract_outer_nested(local_zip,dest_root):
+    dest_root=Path(dest_root); found=set()
+    with zipfile.ZipFile(local_zip) as outer:
+        nested=[item for item in outer.infolist() if item.filename.lower().endswith('.zip') and Path(item.filename).stem in COUNTRIES]
+        needed=sum(item.file_size for item in nested)+local_zip.stat().st_size+2*2**30
+        free=shutil.disk_usage('/content').free
+        if free<needed: raise OSError(f'Need about {needed/2**30:.1f} GiB free to unpack selected country archive; current free is {free/2**30:.1f} GiB.')
+        for item in nested:
+            country=Path(item.filename).stem; temp=Path('/content')/(country+'.zip')
+            with outer.open(item) as src, temp.open('wb') as dst: shutil.copyfileobj(src,dst,length=8*1024*1024)
+            extract_country_zip(temp,country,dest_root); temp.unlink(); found.add(country)
+            print(f'Extracted source annotations/images: {country} ({len(found)}/{len(COUNTRIES)})')
+    missing=set(COUNTRIES)-found
+    if missing: raise FileNotFoundError(f'Outer archive is missing selected country ZIPs: {sorted(missing)}')
+
+single_country_zip=next((p/(country+'.zip') for p in COUNTRY_ZIP_DIRS for country in COUNTRIES if (p/(country+'.zip')).is_file()),None)
+archive=next((p for p in ARCHIVES if p.is_file()),None)
+local_source=Path('/content/RDD2022')
+SOURCE_ROOT=None
+if single_country_zip:
+    # Prefer the small selected country archive over any full outer archive in Drive.
+    temp=Path('/content')/(COUNTRIES[0]+'.zip'); shutil.copy2(single_country_zip,temp)
+    extract_country_zip(temp,COUNTRIES[0],local_source); temp.unlink(); SOURCE_ROOT=local_source
+    print('Using selected country ZIP:',single_country_zip)
+elif archive:
+    local_zip=Path('/content/RDD2022_outer.zip'); required=archive.stat().st_size*2.1+2*2**30; free=shutil.disk_usage('/content').free
+    if free<required: raise OSError(f'Insufficient Colab disk; need about {required/2**30:.1f} GiB free.')
+    shutil.copy2(archive,local_zip); extract_outer_nested(local_zip,local_source); local_zip.unlink(); SOURCE_ROOT=local_source
+else:
+    SOURCE_ROOT=next((p for p in FOLDERS if source_root_ok(p)),None)
+    if SOURCE_ROOT is None:
+        import urllib.request
+        local_zip=Path('/content/RDD2022_outer.zip'); free=shutil.disk_usage('/content').free
+        if free<30*2**30: raise OSError(f'Need at least 30 GiB free for the full official archive; available {free/2**30:.1f} GiB.')
+        print('Downloading official RDD2022 archive directly to Colab local disk:',OFFICIAL_URL)
+        try:
+            with urllib.request.urlopen(OFFICIAL_URL,timeout=60) as response, local_zip.open('wb') as out:
+                total=int(response.headers.get('Content-Length',0)); received=0
+                while True:
+                    chunk=response.read(16*1024*1024)
+                    if not chunk: break
+                    out.write(chunk); received+=len(chunk)
+                    if received%(512*1024*1024)<len(chunk): print(f'Downloaded {received/2**30:.1f} GiB' + (f' / {total/2**30:.1f} GiB' if total else ''))
+            extract_outer_nested(local_zip,local_source); local_zip.unlink(); SOURCE_ROOT=local_source
+        except Exception as exc:
+            local_zip.unlink(missing_ok=True)
+            raise RuntimeError(f'Could not download/extract official archive in Colab ({exc}). Provide the selected country ZIP or extracted folder in Drive.') from exc
+if not source_root_ok(SOURCE_ROOT): raise FileNotFoundError(f'India source folder not found in expected CRDDC layout: {SOURCE_ROOT}')
+print('Source root:',SOURCE_ROOT,'| local extracted copy:',str(SOURCE_ROOT).startswith('/content/'))
+print('GPU:',torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'NONE')
+if torch.cuda.is_available(): print('GPU memory GiB:',round(torch.cuda.get_device_properties(0).total_memory/2**30,1))
+print('RAM available GiB:',round(psutil.virtual_memory().available/2**30,1),'| /content free GiB:',round(shutil.disk_usage('/content').free/2**30,1))
+
+
+########## CELL 4 markdown ##########
+## Verify the source label map
+
+The notebook uses the exact source entries from the user-supplied official `label_map.pbtxt`, checked against the CRDDC data page. It will also validate a copy if found in Drive. The source IDs stay separate from the generated contiguous YOLO IDs.
+
+
+########## CELL 5 code ##########
+MAP_CANDIDATES=[DRIVE/'rdd/RDD2022/label_map.pbtxt',DRIVE/'rdd/label_map.pbtxt',DRIVE/'infrascan/RDD/label_map.pbtxt',DRIVE/'infrascan/dataset/rdd/label_map.pbtxt',DRIVE/'label_map.pbtxt',SOURCE_ROOT/'label_map.pbtxt',SOURCE_ROOT.parent/'label_map.pbtxt']
+if single_country_zip: MAP_CANDIDATES.append(single_country_zip.parent/'label_map.pbtxt')
+if archive: MAP_CANDIDATES.append(archive.parent/'label_map.pbtxt')
+MAP_PATH=next((p for p in MAP_CANDIDATES if p.is_file()),None)
+EXPECTED={1:'D00',2:'D10',3:'D20',4:'D40'} # exact contents of supplied pbtxt; linked by official CRDDC data page
+if MAP_PATH:
+    text=MAP_PATH.read_text(encoding='utf-8')
+    items=[]
+    for block in re.findall(r'item\s*\{([^}]*)\}',text,re.S):
+        mid=re.search(r'\bid\s*:\s*(\d+)',block); name=re.search(r"\bname\s*:\s*['\"]([^'\"]+)['\"]",block)
+        if mid and name: items.append((int(mid.group(1)),name.group(1)))
+    SOURCE_MAP=dict(items)
+    if SOURCE_MAP!=EXPECTED: raise ValueError(f'Uploaded source map mismatch: {SOURCE_MAP}; expected the verified CRDDC map {EXPECTED}.')
+    print('Verified source map file:',MAP_PATH)
+else:
+    SOURCE_MAP=EXPECTED.copy()
+    print('Using the exact source map read from your supplied label_map.pbtxt and checked against the official CRDDC data page.')
+SOURCE_ID_BY_NAME={name:source_id for source_id,name in SOURCE_MAP.items()}
+YOLO_ID_BY_NAME={'D00':0,'D10':1,'D20':2,'D40':3} # explicit new converter output mapping
+print('Source ID/name -> generated YOLO ID:',{name:{'source_id':SOURCE_ID_BY_NAME[name],'yolo_id':YOLO_ID_BY_NAME[name]} for name in YOLO_ID_BY_NAME})
+
+
+########## CELL 6 markdown ##########
+## Audit original XML annotations and image pairs
+
+The converter accepts only the four verified challenge categories. Images with missing XML are excluded as unknown. An image containing any unsupported XML category is excluded as a whole (not relabeled as background), preventing dropped objects from becoming false negatives. A valid XML with no objects is an explicit empty/background annotation. Invalid XML, missing referenced images, invalid boxes, or mismatched dimensions stop the workflow for review.
+
+
+########## CELL 7 code ##########
+SEED=42
+IMAGE_EXTS={'.jpg','.jpeg','.png','.bmp','.webp'}
+records=[]; audit={'source_root':str(SOURCE_ROOT),'source_label_map':SOURCE_MAP,'generated_yolo_mapping':YOLO_ID_BY_NAME,'countries':{},'errors':[],'unsupported_class_counts':Counter(),'image_dimensions':Counter(),'excluded_missing_xml':0}
+
+def parse_xml_record(xml_path,country,image_dir):
+    root=ET.parse(xml_path).getroot()
+    fname=(root.findtext('filename') or '').strip()
+    img=(image_dir/fname) if fname else None
+    if img is None or not img.is_file():
+        matches=list(image_dir.glob(xml_path.stem+'.*'))
+        img=matches[0] if len(matches)==1 else None
+    if img is None or not img.is_file(): raise ValueError(f'XML has no unique matching image: {xml_path}')
+    size=root.find('size')
+    if size is None: raise ValueError(f'XML missing <size>: {xml_path}')
+    iw,ih=int(size.findtext('width','0')),int(size.findtext('height','0'))
+    if iw<=0 or ih<=0: raise ValueError(f'Invalid XML dimensions: {xml_path}')
+    with Image.open(img) as im:
+        actual=im.size; im.verify()
+    if actual!=(iw,ih): raise ValueError(f'XML/image dimensions differ for {img.name}: XML {(iw,ih)} vs image {actual}')
+    boxes=[]; unknown=[]
+    for obj in root.findall('object'):
+        name=(obj.findtext('name') or '').strip()
+        if name not in YOLO_ID_BY_NAME:
+            unknown.append(name or '<missing-name>'); continue
+        bb=obj.find('bndbox')
+        if bb is None: raise ValueError(f'Object without bndbox in {xml_path}')
+        x1,y1,x2,y2=[float(bb.findtext(k,'nan')) for k in ('xmin','ymin','xmax','ymax')]
+        if not np.isfinite([x1,y1,x2,y2]).all() or not (0<=x1<x2<=iw and 0<=y1<y2<=ih): raise ValueError(f'Invalid VOC box in {xml_path}: {(x1,y1,x2,y2)}')
+        cx=((x1+x2)/2)/iw; cy=((y1+y2)/2)/ih; w=(x2-x1)/iw; h=(y2-y1)/ih
+        boxes.append((YOLO_ID_BY_NAME[name],cx,cy,w,h,name))
+    return {'country':country,'image':img,'xml':xml_path,'width':iw,'height':ih,'boxes':boxes,'unknown':unknown}
+
+for country in COUNTRIES:
+    base=SOURCE_ROOT/country/'train'; image_dir=base/'images'; xml_dir=base/'annotations'/'xmls'
+    if not image_dir.is_dir() and not xml_dir.is_dir(): continue
+    if not image_dir.is_dir() or not xml_dir.is_dir(): audit['errors'].append(f'{country}: missing images or XML folder'); continue
+    xmls=sorted(xml_dir.glob('*.xml')); country_records=[]; xml_stems={p.stem.casefold() for p in xmls}
+    image_files=[p for p in image_dir.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS]
+    audit['excluded_missing_xml'] += sum(p.stem.casefold() not in xml_stems for p in image_files)
+    for xp in xmls:
+        try:
+            rec=parse_xml_record(xp,country,image_dir)
+            audit['image_dimensions'][f"{rec['width']}x{rec['height']}"] += 1
+            if rec['unknown']:
+                audit['unsupported_class_counts'].update(rec['unknown'])
+                rec['excluded_reason']='unsupported_categories'
+            else:
+                country_records.append(rec)
+        except Exception as e: audit['errors'].append(f'{xp}: {type(e).__name__}: {e}')
+    audit['countries'][country]={'xml_files':len(xmls),'source_images':len(image_files),'valid_supported_records':len(country_records),'errors':sum(country in e for e in audit['errors'])}
+    records.extend(country_records)
+AUDIT_DIR=DRIVE/'infrascan/outputs/rdd_xml_yolo'; AUDIT_DIR.mkdir(parents=True,exist_ok=True)
+audit['unsupported_class_counts']=dict(audit['unsupported_class_counts']); audit['image_dimensions']=dict(audit['image_dimensions']); audit['supported_source_records']=len(records)
+(AUDIT_DIR/'source_xml_audit.json').write_text(json.dumps(audit,indent=2),encoding='utf-8')
+print(json.dumps({k:v for k,v in audit.items() if k!='errors'},indent=2))
+if audit['errors']: raise RuntimeError(f"Source audit found {len(audit['errors'])} errors; inspect {AUDIT_DIR/'source_xml_audit.json'} before converting/training.")
+if len(records)<20: raise RuntimeError('Too few valid annotated source records; confirm the original archive is present.')
+
+
+########## CELL 8 markdown ##########
+## Build a new verified four-class dataset and seeded validation split
+
+This conversion uses original XML names and the verified official label map. It writes new files only under `/content`; it does not modify source images/XMLs or the old `RDD_SPLIT`. Any unsupported-category image was excluded during the audit above. The official test directories contain images without annotations, so they are deliberately untouched.
+
+
+########## CELL 9 code ##########
+rng=random.Random(SEED); by_country=defaultdict(list)
+for r in records: by_country[r['country']].append(r)
+train_records=[]; val_records=[]; split_manifest=[]
+for country,items in sorted(by_country.items()):
+    rng.shuffle(items); nval=max(1,round(len(items)*0.15)) if len(items)>1 else 0
+    val_items=items[:nval]; val_ids={id(r) for r in val_items}
+    val_records.extend(val_items); train_records.extend(items[nval:])
+    split_manifest += [{'country':country,'image':r['image'].relative_to(SOURCE_ROOT).as_posix(),'xml':r['xml'].relative_to(SOURCE_ROOT).as_posix(),'split':'val' if id(r) in val_ids else 'train'} for r in items]
+LOCAL=Path('/content/rdd2022_verified_yolo'); shutil.rmtree(LOCAL,ignore_errors=True)
+for split in ('train','val'):
+    (LOCAL/'images'/split).mkdir(parents=True,exist_ok=True); (LOCAL/'labels'/split).mkdir(parents=True,exist_ok=True)
+for split,items in [('train',train_records),('val',val_records)]:
+    for i,r in enumerate(items,1):
+        stem=f"{r['country']}__{r['image'].name}"
+        shutil.copy2(r['image'],LOCAL/'images'/split/stem)
+        lines=[f"{cid} {cx:.8f} {cy:.8f} {w:.8f} {h:.8f}" for cid,cx,cy,w,h,_ in r['boxes']]
+        (LOCAL/'labels'/split/(Path(stem).stem+'.txt')).write_text(('\n'.join(lines)+'\n') if lines else '',encoding='utf-8')
+        if i%1000==0 or i==len(items): print(f'Staged {split}: {i:,}/{len(items):,}')
+DATA_YAML=Path('/content/rdd2022_verified.yaml')
+yaml.safe_dump({'path':str(LOCAL),'train':'images/train','val':'images/val','names':{i:n for n,i in YOLO_ID_BY_NAME.items()}},DATA_YAML.open('w',encoding='utf-8'),sort_keys=False)
+manifest={'seed':SEED,'source_root':str(SOURCE_ROOT),'source_label_map':SOURCE_MAP,'generated_yolo_id_by_name':YOLO_ID_BY_NAME,'converter':'inline VOC XML to YOLO normalized xywh; explicit source-name mapping','train_images':len(train_records),'validation_images':len(val_records),'official_test_used':False,'splits':split_manifest,'unsupported_category_policy':'exclude whole image from both splits','missing_xml_policy':'exclude image as unknown'}
+(AUDIT_DIR/'split_manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
+print('Created new local dataset:',LOCAL,'train:',len(train_records),'val:',len(val_records)); print(DATA_YAML.read_text())
+
+
+########## CELL 10 markdown ##########
+## Choose one experiment — training is manual
+
+Select one key. The smoke test is 5 epochs at 416px. Larger settings follow the requested experiments. YOLO11s requires at least 12 GiB GPU RAM. If Colab does not provide GPU, stop and select Runtime → Change runtime type → GPU. Training runs locally from `/content`, with Drive checkpoint copies every five epochs. Set `RESUME_FROM` to that run's Drive `last.pt` after an interruption.
+
+
+########## CELL 11 code ##########
+from ultralytics import YOLO
+from importlib.metadata import version as package_version
+if not torch.cuda.is_available(): raise RuntimeError('GPU required; select a Colab GPU runtime.')
+uv=tuple(int(x) for x in package_version('ultralytics').split('.')[:2])
+if uv < (8,3): raise RuntimeError(f'YOLO11 requires a compatible Ultralytics release; found {package_version("ultralytics")}.')
+EXPERIMENTS={'smoke':{'model':'yolo11n.pt','epochs':5,'imgsz':416,'cap':256,'patience':3},'yolo11n_30':{'model':'yolo11n.pt','epochs':30,'imgsz':512,'cap':0,'patience':8},'yolo11n_50':{'model':'yolo11n.pt','epochs':50,'imgsz':640,'cap':0,'patience':10},'yolo11s_compare':{'model':'yolo11s.pt','epochs':30,'imgsz':512,'cap':0,'patience':8}}
+EXPERIMENT_KEY='smoke' # manually select smoke / yolo11n_30 / yolo11n_50 / yolo11s_compare
+EXP_ROOT=DRIVE/'infrascan/experiments/rdd_xml_yolo'
+RUN_TRAINING=False # change to True only after reviewing source_xml_audit.json and split_manifest.json
+CFG=EXPERIMENTS[EXPERIMENT_KEY]
+gpu_gib=torch.cuda.get_device_properties(0).total_memory/2**30
+if EXPERIMENT_KEY=='yolo11s_compare' and gpu_gib<12: raise RuntimeError('YOLO11s comparison requires >=12 GiB GPU memory.')
+BATCH=8 if gpu_gib<10 else (16 if gpu_gib<20 else 24)
+print('Selected:',EXPERIMENT_KEY,CFG,'| GPU:',torch.cuda.get_device_name(0),'| batch:',BATCH,'| free disk GiB:',round(shutil.disk_usage('/content').free/2**30,1))
+if not RUN_TRAINING: print('Training disabled. Review audit and manifest; set RUN_TRAINING=True to start this selected experiment.')
+
+
+########## CELL 12 code ##########
+if RUN_TRAINING:
+    EXP_ROOT=DRIVE/'infrascan/experiments/rdd_xml_yolo'
+    RESUME_FROM='' # optional persistent last.pt path from this run
+    if RESUME_FROM:
+        PERSIST=Path(RESUME_FROM).resolve().parent; RUN_ID=PERSIST.name
+        if EXP_ROOT.resolve() not in PERSIST.parents: raise ValueError("Resume checkpoint must be inside this workflow Drive experiment folder.")
+        model=YOLO(RESUME_FROM); resume=True
+    else:
+        RUN_ID=f"{EXPERIMENT_KEY}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"; PERSIST=EXP_ROOT/RUN_ID; PERSIST.mkdir(parents=True,exist_ok=False)
+        model=YOLO(CFG['model']); resume=False
+    start=time.perf_counter()
+    def checkpoint_and_time(trainer):
+        epoch=int(trainer.epoch)+1; elapsed=time.perf_counter()-start; eta=max(0,CFG['epochs']-epoch)*(elapsed/max(epoch,1))
+        print(f'Epoch {epoch}/{CFG["epochs"]} | elapsed {elapsed/60:.1f} min | ETA {eta/60:.1f} min')
+        if epoch%5==0 or epoch==CFG['epochs']:
+            last=Path(trainer.last)
+            if last.exists(): shutil.copy2(last,PERSIST/'last.pt'); print('Recovery checkpoint synced to Drive')
+    model.add_callback('on_train_epoch_end',checkpoint_and_time)
+    train_result=model.train(data=str(DATA_YAML),epochs=CFG['epochs'],imgsz=CFG['imgsz'],batch=BATCH,device=0,workers=4,cache=False,amp=True,patience=CFG['patience'],seed=SEED,deterministic=False,project='/content/runs/rdd_xml_yolo',name=RUN_ID,save=True,save_period=5,plots=True,resume=resume)
+    run_dir=Path(train_result.save_dir); BEST=run_dir/'weights'/'best.pt'
+    if not BEST.is_file(): raise FileNotFoundError(f'best checkpoint missing: {BEST}')
+    shutil.copy2(BEST,PERSIST/'best.pt'); shutil.copy2(run_dir/'results.csv',PERSIST/'results.csv')
+    if (run_dir/'results.png').is_file(): shutil.copy2(run_dir/'results.png',PERSIST/'training_curves.png')
+    print('Training minutes:',round((time.perf_counter()-start)/60,2),'| best checkpoint:',PERSIST/'best.pt')
+else:
+    print('No training performed.')
+
+
+########## CELL 13 markdown ##########
+## Validation-only evaluation and report
+
+Run after a selected experiment trained successfully. This reports overall and per-class precision/recall/mAP, confusion matrix, loss curves and validation plots. The official test set remains unused because its source release has no labels.
+
+
+########## CELL 14 code ##########
+if RUN_TRAINING and (PERSIST/'best.pt').is_file():
+    best=YOLO(str(PERSIST/'best.pt')); val=best.val(data=str(DATA_YAML),split='val',imgsz=CFG['imgsz'],device=0,plots=True)
+    b=val.box
+    per_class={name:{'precision':float(b.p[i]),'recall':float(b.r[i]),'mAP50':float(b.ap50[i]),'mAP50_95':float(b.ap[i])} for i,name in enumerate(YOLO_ID_BY_NAME)}
+    report={'status':'validation_evaluated','experiment':EXPERIMENT_KEY,'model':CFG['model'],'epochs_requested':CFG['epochs'],'imgsz':CFG['imgsz'],'batch':BATCH,'source_mapping':SOURCE_MAP,'generated_yolo_id_by_name':YOLO_ID_BY_NAME,'train_images':len(train_records),'validation_images':len(val_records),'official_test_evaluated':False,'precision':float(b.mp),'recall':float(b.mr),'mAP50':float(b.map50),'mAP50_95':float(b.map),'per_class':per_class,'confusion_matrix':val.confusion_matrix.matrix.tolist(),'validation_plots':str(val.save_dir),'training_curves':str(Path('/content/runs/rdd_xml_yolo')/RUN_ID/'results.png'),'elapsed_minutes':round((time.perf_counter()-start)/60,2)}
+    shutil.copytree(Path(val.save_dir),PERSIST/'validation_plots',dirs_exist_ok=True)
+    sample_paths=[str(r['image']) for r in val_records[:12]]
+    best.predict(source=sample_paths,imgsz=CFG['imgsz'],device=0,save=True,project=str(PERSIST),name='sample_predictions',exist_ok=True,verbose=False)
+    report['sample_predictions']=str(PERSIST/'sample_predictions')
+    report['validation_plot_artifacts']=str(PERSIST/'validation_plots')
+    (PERSIST/'validation_report.json').write_text(json.dumps(report,indent=2),encoding='utf-8'); print(json.dumps(report,indent=2))
+else: print('No trained checkpoint available; validation evaluation skipped.')
+
+
+########## CELL 15 markdown ##########
+## Validation comparison report
+
+After running one or more experiments, run this cell to compare validation metrics only. It never reads or scores the official test images.
+
+
+########## CELL 16 code ##########
+comparison=[]
+for report_path in EXP_ROOT.glob('*/validation_report.json'):
+    try:
+        r=json.loads(report_path.read_text(encoding='utf-8'))
+        comparison.append({'experiment':r.get('experiment'), 'model':r.get('model'), 'precision':r.get('precision'), 'recall':r.get('recall'), 'mAP50':r.get('mAP50'), 'mAP50_95':r.get('mAP50_95'), 'validation_images':r.get('validation_images'), 'report':str(report_path)})
+    except Exception as e: print('Skipping unreadable report:',report_path,e)
+comparison.sort(key=lambda x:(x['mAP50_95'] or -1),reverse=True)
+comparison_json=EXP_ROOT/'comparison_report.json'; comparison_json.parent.mkdir(parents=True,exist_ok=True)
+comparison_json.write_text(json.dumps({'selection_basis':'validation only; official test untouched','experiments':comparison},indent=2),encoding='utf-8')
+comparison_md=EXP_ROOT/'comparison_report.md'
+lines=['# RDD YOLO validation comparison','', 'Model selection uses validation metrics only. Official test images are unannotated and were not evaluated.','', '| Experiment | Model | Precision | Recall | mAP50 | mAP50-95 | Validation images |','|---|---|---:|---:|---:|---:|---:|']
+for r in comparison: lines.append(f"| {r['experiment']} | {r['model']} | {r['precision']} | {r['recall']} | {r['mAP50']} | {r['mAP50_95']} | {r['validation_images']} |")
+comparison_md.write_text('\n'.join(lines)+'\n',encoding='utf-8')
+print('Saved validation-only comparison:',comparison_json,comparison_md,'experiments:',len(comparison))
+
+
+########## CELL 17 markdown ##########
+## Export and backend integration
+
+The best checkpoint and reports are saved in a unique Drive experiment folder; existing weights are never overwritten. Before backend integration, verify the exported model against sample XML-aligned images and preserve the new mapping `0 D00, 1 D10, 2 D20, 3 D40`. The current backend’s five-class detector mapping is not compatible with this new four-class model until an explicit reviewed integration change is made. See `ml/outputs/yolo_fastapi_integration.md`. No official test metrics can be produced from the unannotated official test images.

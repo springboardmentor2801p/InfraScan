@@ -1,0 +1,28 @@
+# Local Docker validation credentials
+.env.docker.validation
+.docker-validation-*
+
+# Local Python/frontend build artifacts
+**/.venv/
+**/node_modules/
+**/dist/
+**/__pycache__/
+.pytest_cache/
+
+# Local secrets and instance data
+.env
+.env.*
+!.env.example
+backend/uploads/
+ml/data/
+ml/outputs/
+ml/runs/
+
+# Local backup copies and generated logs
+*.backup_*
+*.log
+
+# Model binaries are distributed separately from source
+ml/models/*.pt
+ml/models/*.pth
+ml/models/*.onnx
