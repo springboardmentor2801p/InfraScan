@@ -1,0 +1,63 @@
+=================================================================
+INFRASCAN - MODEL EVALUATION REPORT
+=================================================================
+Generated on: 01-11-2026 11:56:20
+
+1. CRACK CLASSIFICATION
+----------------------------------------
+MobileNetV2 Classification Evaluation
+=====================================
+
+Confusion Matrix:
+[[269  35]
+ [ 95 209]]
+
+              precision    recall  f1-score   support
+
+   Uncracked     0.7390    0.8849    0.8054       304
+     Cracked     0.8566    0.6875    0.7628       304
+
+    accuracy                         0.7862       608
+   macro avg     0.7978    0.7862    0.7841       608
+weighted avg     0.7978    0.7862    0.7841       608
+
+
+CNN BASELINE
+Test Accuracy: 50.99%
+
+2. ROAD-DEFECT DETECTION - YOLO11n
+----------------------------------------
+
+YOLO STAGE1
+Epoch: 5.0
+Precision: 0.5500
+Recall: 0.3009
+mAP@50: 0.2878
+mAP@50-95: 0.1411
+
+YOLO STAGE2
+Epoch: 5.0
+Precision: 0.4516
+Recall: 0.3455
+mAP@50: 0.3009
+mAP@50-95: 0.1453
+
+3. CRACK SEGMENTATION - U-NET
+----------------------------------------
+Test_Images_Evaluated: 237
+IoU: 65.93%
+Dice: 79.47%
+Precision: 87.70%
+Recall: 72.65%
+Pixel_Accuracy: 98.38%
+
+4. CRACK SEVERITY DISTRIBUTION
+----------------------------------------
+Low: 140 (59.07%)
+Moderate: 73 (30.80%)
+High: 20 (8.44%)
+No Detected Crack: 4 (1.69%)
+
+=================================================================
+END OF REPORT
+=================================================================

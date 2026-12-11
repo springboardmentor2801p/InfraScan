@@ -1,0 +1,15 @@
+MobileNetV2 Classification Evaluation
+=====================================
+
+Confusion Matrix:
+[[269  35]
+ [ 95 209]]
+
+              precision    recall  f1-score   support
+
+   Uncracked     0.7390    0.8849    0.8054       304
+     Cracked     0.8566    0.6875    0.7628       304
+
+    accuracy                         0.7862       608
+   macro avg     0.7978    0.7862    0.7841       608
+weighted avg     0.7978    0.7862    0.7841       608

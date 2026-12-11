@@ -1,0 +1,15 @@
+InfraScan - RDD2022 EDA Summary
+========================================
+
+India
+Training images: 7706
+Test images: 1959
+Annotated objects: 8203
+
+Japan
+Training images: 10506
+Test images: 2627
+Annotated objects: 24754
+
+Note: Japan bounding boxes were validated on a 100-file sample.
+India bounding boxes were validated across all annotated objects.
