@@ -1,0 +1,15 @@
+﻿.venv/
+venv/
+node_modules/
+__pycache__/
+*.pyc
+.env
+dist/
+datasets/
+*.zip
+*.tar
+models/unet_predictions/
+models/yolo_training/
+models/yolo_evaluation/
+models/unet_visual_results/
+backend/uploads/
